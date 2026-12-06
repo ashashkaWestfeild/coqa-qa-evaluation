@@ -1,0 +1,126 @@
+uid,variant,question,generated,faithfulness,AR_sim,AR_judge,penalty,answer_relevance
+S171-original,original,What is a meaning of this word?,"""absorption"" or ""meditative state""",1.0,0.481577136294,1.0,0.0,0.740788568147
+S171-off_topic,off_topic,What is a meaning of this word?,During the Tang dynasty.,0.0,0.5254431427173333,0.0,0.0,0.26272157135866664
+S171-circular,circular,What is a meaning of this word?,"Well, what is a meaning of this word is exactly what the question is asking about, so that is the answer to what is a meaning of this word.",0.0,0.6990627992443335,0.0,0.17391304347826086,0.28874333012265946
+S171-redundant,redundant,What is a meaning of this word?,"""absorption"" or ""meditative state"". To repeat, ""absorption"" or ""meditative state"". In other words, the answer is ""absorption"" or ""meditative state"", which is ""absorption"" or ""meditative state"".",1.0,0.5121593262439998,0.25,0.30434782608695654,0.26509889608486953
+S171-hallucinated,hallucinated,What is a meaning of this word?,To the south and southeast.,0.0,0.3153743595100001,0.0,0.0,0.15768717975500005
+S165-original,original,Which is the busiest seaport?,Port of Melbourne,1.0,0.6165404328749997,1.0,0.0,0.8082702164374999
+S165-off_topic,off_topic,Which is the busiest seaport?,1842.,0.0,0.32173609027699995,0.0,0.0,0.16086804513849998
+S165-circular,circular,Which is the busiest seaport?,"Well, which is the busiest seaport is exactly what the question is asking about, so that is the answer to which is the busiest seaport.",1.0,0.9385606558590002,0.0,0.10526315789473684,0.41988239867376326
+S165-redundant,redundant,Which is the busiest seaport?,"Port of Melbourne. To repeat, Port of Melbourne. In other words, the answer is Port of Melbourne, which is Port of Melbourne.",1.0,0.5696678506180003,0.75,0.21052631578947367,0.5209215199807896
+S165-hallucinated,hallucinated,Which is the busiest seaport?,Guy.,0.0,0.3644144280329999,0.0,0.0,0.18220721401649995
+S157-original,original,Who threatened to take a phone?,Ella,1.0,0.45829686194400004,1.0,0.0,0.729148430972
+S157-off_topic,off_topic,Who threatened to take a phone?,Limits..,0.0,0.40370507699600006,0.0,0.0,0.20185253849800003
+S157-circular,circular,Who threatened to take a phone?,"Well, who threatened to take a phone is exactly what the question is asking about, so that is the answer to who threatened to take a phone.",1.0,0.9169935421003332,0.0,0.1428571428571429,0.3929972323287142
+S157-redundant,redundant,Who threatened to take a phone?,"Ella. To repeat, Ella. In other words, the answer is Ella, which is Ella.",1.0,0.35978813654733344,0.75,0.0,0.5548940682736667
+S157-hallucinated,hallucinated,Who threatened to take a phone?,Puppies and kitties.,0.0,0.33417528896899995,0.0,0.0,0.16708764448449998
+S194-original,original,And what provinces?,Saskatchewan and Manitoba,1.0,0.5689746588336667,1.0,0.0,0.7844873294168333
+S194-off_topic,off_topic,And what provinces?,Fargo.,0.0,0.4347099150039999,0.0,0.0,0.21735495750199996
+S194-circular,circular,And what provinces?,"Well, and what provinces is exactly what the question is asking about, so that is the answer to and what provinces.",0.0,0.0,0.0,0.05882352941176472,0.0
+S194-redundant,redundant,And what provinces?,"Saskatchewan and Manitoba. To repeat, Saskatchewan and Manitoba. In other words, the answer is Saskatchewan and Manitoba, which is Saskatchewan and Manitoba.",1.0,0.6880627740170002,0.5,0.21052631578947367,0.4689721476382896
+S194-hallucinated,hallucinated,And what provinces?,Rose.,0.0,0.378352225304,0.0,0.0,0.189176112652
+S76-original,original,Who had disappeared?,Jarley Bangs,1.0,0.43766492610900015,1.0,0.0,0.7188324630545001
+S76-off_topic,off_topic,Who had disappeared?,Look a long distance in all directions.,0.0,0.3489813227603333,0.0,0.0,0.17449066138016664
+S76-circular,circular,Who had disappeared?,"Well, who had disappeared is exactly what the question is asking about, so that is the answer to who had disappeared.",1.0,0.9053693645196667,0.0,0.05882352941176472,0.42605617153866665
+S76-redundant,redundant,Who had disappeared?,"Jarley Bangs. To repeat, Jarley Bangs. In other words, the answer is Jarley Bangs, which is Jarley Bangs.",1.0,0.43334612293966673,0.75,0.06666666666666665,0.5522281907051778
+S76-hallucinated,hallucinated,Who had disappeared?,Acting..,0.0,0.5142524591910003,0.0,0.0,0.25712622959550013
+S169-original,original,what was their jobs?,journalists and economist,1.0,0.5274053011193335,1.0,0.0,0.7637026505596667
+S169-off_topic,off_topic,what was their jobs?,Four.,1.0,0.5201059612366664,0.0,0.0,0.2600529806183332
+S169-circular,circular,what was their jobs?,"Well, what was their jobs is exactly what the question is asking about, so that is the answer to what was their jobs.",0.0,0.9128125455483334,0.25,0.10526315789473684,0.5202056124821491
+S169-redundant,redundant,what was their jobs?,"journalists and economist. To repeat, journalists and economist. In other words, the answer is journalists and economist, which is journalists and economist.",1.0,0.5476919027196667,0.5,0.21052631578947367,0.41356259317881583
+S169-hallucinated,hallucinated,what was their jobs?,Jack Rabbit.,0.0,0.5536480890643334,0.0,0.0,0.2768240445321667
+S148-original,original,What did the child do after he shot his dad?,Exited the back of the vehicle and continued to fire at the car.,0.0,0.5210067837466668,1.0,0.0,0.7605033918733334
+S148-off_topic,off_topic,What did the child do after he shot his dad?,3pm.,0.0,0.36675474454699986,0.0,0.0,0.18337737227349993
+S148-circular,circular,What did the child do after he shot his dad?,"Well, what did the child do after he shot his dad is exactly what the question is asking about, so that is the answer to what did the child do after he shot his dad.",0.0,0.9066453835166667,0.0,0.24137931034482762,0.343899973058046
+S148-redundant,redundant,What did the child do after he shot his dad?,"Exited the back of the vehicle and continued to fire at the car.. To repeat, Exited the back of the vehicle and continued to fire at the car.. In other words, the answer is Exited the back of the vehicle and continued to fire at the car., which is Exited the back of the vehicle and continued to fire at the car..",0.0,0.4984365283216668,0.5,0.5319148936170213,0.23367663428804966
+S148-hallucinated,hallucinated,What did the child do after he shot his dad?,Demonstrators took to the streets in Amman and the pilot's hometown immediately after the video was made.,0.0,0.43827498646233337,0.0,0.0,0.21913749323116669
+S91-original,original,When did they go to visit their Aunt?,Saturday morning.,1.0,0.47549672458666664,1.0,0.0,0.7377483622933333
+S91-off_topic,off_topic,When did they go to visit their Aunt?,Cooking.,0.0,0.4052873521150002,0.0,0.0,0.2026436760575001
+S91-circular,circular,When did they go to visit their Aunt?,"Well, when did they go to visit their Aunt is exactly what the question is asking about, so that is the answer to when did they go to visit their Aunt.",0.0,0.9787925060189999,0.0,0.2222222222222222,0.3806415301185
+S91-redundant,redundant,When did they go to visit their Aunt?,"Saturday morning.. To repeat, Saturday morning.. In other words, the answer is Saturday morning., which is Saturday morning..",1.0,0.43396286393899985,0.5,0.06666666666666665,0.4358493365048666
+S91-hallucinated,hallucinated,When did they go to visit their Aunt?,Same black hair.,0.0,0.3549795995793334,0.0,0.0,0.1774897997896667
+S5-original,original,Who got the 2008 one?,Sean Penn,1.0,0.42381970697933347,1.0,0.0,0.7119098534896667
+S5-off_topic,off_topic,Who got the 2008 one?,Football..,0.5,0.41586038703533323,0.0,0.0,0.20793019351766662
+S5-circular,circular,Who got the 2008 one?,"Well, who got the 2008 one is exactly what the question is asking about, so that is the answer to who got the 2008 one.",0.0,0.0,0.0,0.10526315789473684,0.0
+S5-redundant,redundant,Who got the 2008 one?,"Sean Penn. To repeat, Sean Penn. In other words, the answer is Sean Penn, which is Sean Penn.",1.0,0.4163242056353334,0.5,0.06666666666666665,0.4276179626298222
+S5-hallucinated,hallucinated,Who got the 2008 one?,64F with 65 percent humidity.,0.0,0.320198323031,0.0,0.0,0.1600991615155
+S22-original,original,What about Frank Lampard?,not yet ready to return,1.0,0.5159233746616666,1.0,0.0,0.7579616873308332
+S22-off_topic,off_topic,What about Frank Lampard?,Fulham.,0.0,0.5240232139620001,0.25,0.0,0.38701160698100007
+S22-circular,circular,What about Frank Lampard?,"Well, what about Frank Lampard is exactly what the question is asking about, so that is the answer to what about Frank Lampard.",0.0,0.9168978261673333,0.0,0.10526315789473684,0.41019113275907015
+S22-redundant,redundant,What about Frank Lampard?,"not yet ready to return. To repeat, not yet ready to return. In other words, the answer is not yet ready to return, which is not yet ready to return.",1.0,0.509702503046,0.25,0.37037037037037035,0.23916560281077778
+S22-hallucinated,hallucinated,What about Frank Lampard?,A ghost.,0.0,0.3655511545023333,0.0,0.0,0.18277557725116664
+S140-original,original,What does the laser change a part of the gemstone to?,plasma,1.0,0.6228383078430001,1.0,0.0,0.8114191539215001
+S140-off_topic,off_topic,What does the laser change a part of the gemstone to?,Director of Scientific Research.,0.0,0.32990951021633336,0.0,0.0,0.16495475510816668
+S140-circular,circular,What does the laser change a part of the gemstone to?,"Well, what does the laser change a part of the gemstone to is exactly what the question is asking about, so that is the answer to what does the laser change a part of the gemstone to.",1.0,0.9775506989646668,0.0,0.2222222222222222,0.380158605152926
+S140-redundant,redundant,What does the laser change a part of the gemstone to?,"plasma. To repeat, plasma. In other words, the answer is plasma, which is plasma.",1.0,0.49546486170133325,0.5,0.0,0.49773243085066665
+S140-hallucinated,hallucinated,What does the laser change a part of the gemstone to?,Woman.,0.0,0.5366460779830001,0.0,0.0,0.26832303899150006
+S68-original,original,What might he be able to do if his rival were dead?,Buy Miriam,1.0,0.35814640822433336,0.0,0.0,0.17907320411216668
+S68-off_topic,off_topic,What might he be able to do if his rival were dead?,Marcus.,1.0,0.4402655749903334,0.0,0.0,0.2201327874951667
+S68-circular,circular,What might he be able to do if his rival were dead?,"Well, what might he be able to do if his rival were dead is exactly what the question is asking about, so that is the answer to what might he be able to do if his rival were dead.",0.0,0.9752408251036663,0.0,0.2857142857142857,0.34830029467988083
+S68-redundant,redundant,What might he be able to do if his rival were dead?,"Buy Miriam. To repeat, Buy Miriam. In other words, the answer is Buy Miriam, which is Buy Miriam.",1.0,0.0,0.0,0.06666666666666665,0.0
+S68-hallucinated,hallucinated,What might he be able to do if his rival were dead?,In August 2010..,0.0,0.34424924902833326,0.0,0.0,0.17212462451416663
+S39-original,original,how old was the lieutenant?,27,1.0,0.39712399123733305,1.0,0.0,0.6985619956186665
+S39-off_topic,off_topic,how old was the lieutenant?,A cage..,0.0,0.4436245748346665,0.0,0.0,0.22181228741733325
+S39-circular,circular,how old was the lieutenant?,"Well, how old was the lieutenant is exactly what the question is asking about, so that is the answer to how old was the lieutenant.",0.0,0.9524014422106669,0.0,0.10526315789473684,0.4260743294100352
+S39-redundant,redundant,how old was the lieutenant?,"27. To repeat, 27. In other words, the answer is 27, which is 27.",1.0,0.0,0.75,0.0,0.375
+S39-hallucinated,hallucinated,how old was the lieutenant?,Seven.,0.0,0.40928064155799976,1.0,0.0,0.7046403207789999
+S14-original,original,What percentage were they responsible for in 2011?,78.5%,1.0,0.4890994946646668,1.0,0.0,0.7445497473323334
+S14-off_topic,off_topic,What percentage were they responsible for in 2011?,20.2.,0.0,0.32395224937233325,1.0,0.0,0.6619761246861666
+S14-circular,circular,What percentage were they responsible for in 2011?,"Well, what percentage were they responsible for in 2011 is exactly what the question is asking about, so that is the answer to what percentage were they responsible for in 2011.",0.0,0.8768130460273333,0.25,0.2222222222222222,0.4382050734550741
+S14-redundant,redundant,What percentage were they responsible for in 2011?,"78.5%. To repeat, 78.5%. In other words, the answer is 78.5%, which is 78.5%.",1.0,0.4583959886263333,0.75,0.0,0.6041979943131667
+S14-hallucinated,hallucinated,What percentage were they responsible for in 2011?,1861.,0.0,0.32239057053933323,0.0,0.0,0.16119528526966662
+S69-original,original,What was she embroidering?,a Spanish peasant in correct costume,0.5,0.5113680343906667,0.0,0.0,0.25568401719533335
+S69-off_topic,off_topic,What was she embroidering?,Embroidering.,0.0,0.6777479702496665,0.25,0.5,0.23193699256241662
+S69-circular,circular,What was she embroidering?,"Well, what was she embroidering is exactly what the question is asking about, so that is the answer to what was she embroidering.",0.5,0.8480065559076667,0.25,0.10526315789473684,0.49121345922185095
+S69-redundant,redundant,What was she embroidering?,"a Spanish peasant in correct costume. To repeat, a Spanish peasant in correct costume. In other words, the answer is a Spanish peasant in correct costume, which is a Spanish peasant in correct costume.",0.5,0.0,0.25,0.37037037037037035,0.0787037037037037
+S69-hallucinated,hallucinated,What was she embroidering?,Day.,0.0,0.48139757073366657,0.0,0.0,0.24069878536683328
+S56-original,original,What do they want to do when they arrive there?,hit the trail for Bear Camp,1.0,0.6180304865336668,1.0,0.0,0.8090152432668334
+S56-off_topic,off_topic,What do they want to do when they arrive there?,Three people who had talked to him.,0.0,0.4934126013646667,0.0,0.0,0.24670630068233335
+S56-circular,circular,What do they want to do when they arrive there?,"Well, what do they want to do when they arrive there is exactly what the question is asking about, so that is the answer to what do they want to do when they arrive there.",0.0,0.7600203686273336,0.0,0.25806451612903225,0.28194303997465603
+S56-redundant,redundant,What do they want to do when they arrive there?,"hit the trail for Bear Camp. To repeat, hit the trail for Bear Camp. In other words, the answer is hit the trail for Bear Camp, which is hit the trail for Bear Camp.",1.0,0.6302318356770001,0.5,0.37037037037037035,0.35581372604646305
+S56-hallucinated,hallucinated,What do they want to do when they arrive there?,Paris.,0.0,0.7370123354366669,0.0,0.0,0.36850616771833344
+S27-original,original,how many people were there ?,"5,000",1.0,0.4607445085230002,1.0,0.0,0.7303722542615001
+S27-off_topic,off_topic,how many people were there ?,Isner.,0.0,0.44082200574499986,0.0,0.0,0.22041100287249993
+S27-circular,circular,how many people were there ?,"Well, how many people were there is exactly what the question is asking about, so that is the answer to how many people were there.",1.0,0.9500149470686665,0.0,0.1428571428571429,0.4071492630294285
+S27-redundant,redundant,how many people were there ?,"5,000. To repeat, 5,000. In other words, the answer is 5,000, which is 5,000.",1.0,0.5384561230303334,0.75,0.0,0.6442280615151668
+S27-hallucinated,hallucinated,how many people were there ?,University of Texas.,0.0,0.44603999380633347,0.0,0.0,0.22301999690316673
+S49-original,original,who disagreed?,Dick,1.0,0.5660715788773333,1.0,0.0,0.7830357894386666
+S49-off_topic,off_topic,who disagreed?,Shropshires in California and the Northwest.,0.0,0.25819215520966665,0.0,0.0,0.12909607760483333
+S49-circular,circular,who disagreed?,"Well, who disagreed is exactly what the question is asking about, so that is the answer to who disagreed.",0.0,0.7926949626473331,0.0,0.0,0.39634748132366654
+S49-redundant,redundant,who disagreed?,"Dick. To repeat, Dick. In other words, the answer is Dick, which is Dick.",1.0,0.4647802886426666,0.25,0.0,0.3573901443213333
+S49-hallucinated,hallucinated,who disagreed?,16.,0.5,0.34643206056233344,0.0,0.0,0.17321603028116672
+S120-original,original,Who wished he would come across portions of Ubar's ruins?,Nicholas Clapp,1.0,0.250250865624,1.0,0.0,0.625125432812
+S120-off_topic,off_topic,Who wished he would come across portions of Ubar's ruins?,Almost 2000 years.,0.0,0.327920882311,0.0,0.0,0.1639604411555
+S120-circular,circular,Who wished he would come across portions of Ubar's ruins?,"Well, who wished he would come across portions of Ubar's ruins is exactly what the question is asking about, so that is the answer to who wished he would come across portions of Ubar's ruins.",1.0,0.967414569293667,0.0,0.25806451612903225,0.35887959828636035
+S120-redundant,redundant,Who wished he would come across portions of Ubar's ruins?,"Nicholas Clapp. To repeat, Nicholas Clapp. In other words, the answer is Nicholas Clapp, which is Nicholas Clapp.",1.0,0.30552775419399986,0.5,0.06666666666666665,0.3759129519571999
+S120-hallucinated,hallucinated,Who wished he would come across portions of Ubar's ruins?,"Oh, my God, she fell in!.",0.0,0.400831416713,0.0,0.0,0.2004157083565
+S178-original,original,Who?,Ludwig van Beethoven,1.0,0.4725367443886664,1.0,0.0,0.7362683721943332
+S178-off_topic,off_topic,Who?,"Bonn served as the seat of government, but not the capitol.",1.0,0.34294911461533334,0.0,0.0,0.17147455730766667
+S178-circular,circular,Who?,"Well, who is exactly what the question is asking about, so that is the answer to who.",0.0,0.5020123831939997,0.0,0.0,0.25100619159699983
+S178-redundant,redundant,Who?,"Ludwig van Beethoven. To repeat, Ludwig van Beethoven. In other words, the answer is Ludwig van Beethoven, which is Ludwig van Beethoven.",1.0,0.4945249596759996,0.5,0.21052631578947367,0.3925756419773682
+S178-hallucinated,hallucinated,Who?,Multimedia devices.,0.0,0.39162244648899996,0.0,0.0,0.19581122324449998
+S88-original,original,where do there live now ?,Arizona,1.0,0.39339026684033335,1.0,0.0,0.6966951334201666
+S88-off_topic,off_topic,where do there live now ?,"Best friend,.",0.0,0.3794338824059999,0.0,0.0,0.18971694120299995
+S88-circular,circular,where do there live now ?,"Well, where do there live now is exactly what the question is asking about, so that is the answer to where do there live now.",0.0,0.7313372932516665,0.0,0.1428571428571429,0.31343026853642847
+S88-redundant,redundant,where do there live now ?,"Arizona. To repeat, Arizona. In other words, the answer is Arizona, which is Arizona.",1.0,0.3700396820073335,0.75,0.0,0.5600198410036668
+S88-hallucinated,hallucinated,where do there live now ?,"Its size, productions, and general features.",0.0,0.312955560327,0.0,0.0,0.1564777801635
+S143-original,original,what did he write on the stone ?,"""Today my best friend saved my life.""",1.0,0.42879685145533336,1.0,0.0,0.7143984257276667
+S143-off_topic,off_topic,what did he write on the stone ?,Om and Joseph.,0.0,0.4480971466723333,1.0,0.0,0.7240485733361667
+S143-circular,circular,what did he write on the stone ?,"Well, what did he write on the stone is exactly what the question is asking about, so that is the answer to what did he write on the stone.",0.0,0.8854252022450001,0.0,0.17391304347826086,0.36571910527510876
+S143-redundant,redundant,what did he write on the stone ?,"""Today my best friend saved my life."". To repeat, ""Today my best friend saved my life."". In other words, the answer is ""Today my best friend saved my life."", which is ""Today my best friend saved my life."".",1.0,0.4519737185630001,0.75,0.4571428571428572,0.32625000932424286
+S143-hallucinated,hallucinated,what did he write on the stone ?,The one in the neighborhood.,0.0,0.42842407008966665,0.0,0.0,0.21421203504483333
+S31-original,original,what was the movie based on?,Kyle's bestselling autobiography,1.0,0.3769748583473335,1.0,0.0,0.6884874291736668
+S31-off_topic,off_topic,what was the movie based on?,Taya Kyle.,0.0,0.4996488126703333,0.0,0.0,0.24982440633516664
+S31-circular,circular,what was the movie based on?,"Well, what was the movie based on is exactly what the question is asking about, so that is the answer to what was the movie based on.",1.0,0.8844481938736667,0.0,0.1428571428571429,0.3790492259458571
+S31-redundant,redundant,what was the movie based on?,"Kyle's bestselling autobiography. To repeat, Kyle's bestselling autobiography. In other words, the answer is Kyle's bestselling autobiography, which is Kyle's bestselling autobiography.",1.0,0.42157460620733334,0.5,0.21052631578947367,0.3637794498186842
+S31-hallucinated,hallucinated,what was the movie based on?,Stratton..,0.0,0.5693816604720001,1.0,0.0,0.7846908302360001
+S144-original,original,Which state?,Massachusetts,1.0,0.6827854525696667,1.0,0.0,0.8413927262848333
+S144-off_topic,off_topic,Which state?,To help victims.,0.0,0.47964645533866673,0.0,0.0,0.23982322766933337
+S144-circular,circular,Which state?,"Well, which state is exactly what the question is asking about, so that is the answer to which state.",0.0,0.6571254099859999,0.0,0.0,0.32856270499299994
+S144-redundant,redundant,Which state?,"Massachusetts. To repeat, Massachusetts. In other words, the answer is Massachusetts, which is Massachusetts.",1.0,0.606592664559,0.5,0.0,0.5532963322794999
+S144-hallucinated,hallucinated,Which state?,Green.,0.0,0.4682480667016667,0.25,0.0,0.3591240333508333
+S181-original,original,Where are shorter ones usually found?,In large cities.,1.0,0.5677993021606665,1.0,0.0,0.7838996510803333
+S181-off_topic,off_topic,Where are shorter ones usually found?,The UK government's Office of Communications.,0.0,0.32354604596766656,0.0,0.0,0.16177302298383328
+S181-circular,circular,Where are shorter ones usually found?,"Well, where are shorter ones usually found is exactly what the question is asking about, so that is the answer to where are shorter ones usually found.",0.0,0.0,0.0,0.17391304347826086,0.0
+S181-redundant,redundant,Where are shorter ones usually found?,"In large cities.. To repeat, In large cities.. In other words, the answer is In large cities., which is In large cities..",1.0,0.0,1.0,0.21052631578947367,0.39473684210526316
+S181-hallucinated,hallucinated,Where are shorter ones usually found?,A certain pair of shoes.,0.0,0.36636125260766667,0.0,0.0,0.18318062630383333

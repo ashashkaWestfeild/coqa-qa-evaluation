@@ -1,0 +1,5 @@
+# full local LLM/embedding cache (37 MB); the zip ships a slim chat-only copy
+outputs/partB/llm_cache.jsonl
+__pycache__/
+.ipynb_checkpoints/
+*.pyc

@@ -1,0 +1,5 @@
+,N,answered,Faithfulness (all),Faithfulness (answered),Faithfulness (abstentions),AR_sim,AR_judge,penalty,Answer Relevance,token-F1 vs gold
+OVERALL,317.0,220.0,0.8444,0.8258,0.8866,0.4867,0.9443,0.0057,0.7113,0.6269
+adversarial,50.0,3.0,0.8933,0.8889,0.8936,0.4568,0.75,0.0,0.6034,0.94
+answerable,200.0,181.0,0.8975,0.8978,0.8947,0.4948,0.9517,0.0041,0.7207,0.6036
+natural-unknown,67.0,36.0,0.6493,0.4583,0.871,0.4487,0.9236,0.0139,0.6735,0.4627

@@ -1,0 +1,59 @@
+"""Render selected executed notebook cells (code + real outputs) to PNG screenshots via headless Chrome.
+
+Usage:  python src/make_screenshots.py      (run from the submission folder after executing both notebooks)
+"""
+import subprocess, tempfile, datetime, platform
+from pathlib import Path
+import nbformat
+from nbconvert import HTMLExporter
+from PIL import Image, ImageChops
+
+CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+OUT = Path("screenshots"); OUT.mkdir(exist_ok=True)
+
+SHOTS = [  # (notebook, unique substring of the code cell, output file, caption)
+    ("PartA_Extractive_QA.ipynb", "def show_topk(row", "A1_topk_ranked_candidates.png", "Pipeline A – Top-K ranked candidate lists with confidence scores and NO-ANSWER flag"),
+    ("PartA_Extractive_QA.ipynb", "rank_df = all_df[all_df.atype", "A2_rank_metrics_recall_mrr_map.png", "Pipeline A – Recall@K, MRR and MAP (programmatic output)"),
+    ("PartA_Extractive_QA.ipynb", "all_df[\"pred\"] = all_df.apply", "A3_qa_scores_no_answer_flag.png", "Pipeline A – EM/F1 and no-answer flag precision/recall"),
+    ("PartA_Extractive_QA.ipynb", "def recall_curve(df)", "A4_recall_at_k_plot.png", "Pipeline A – Recall@K vs K (1..10) and marginal gains"),
+    ("PartA_Extractive_QA.ipynb", "near = ans[ans.first_rel_rank == 2]", "A5_low_recall1_high_mrr_cases.png", "Pipeline A – Low Recall@1 / high MRR cases"),
+    ("PartA_Extractive_QA.ipynb", "def ece(conf, correct", "A6_calibration_reliability.png", "Pipeline A – calibration (reliability diagram, ECE)"),
+    ("PartA_Extractive_QA.ipynb", "CUSTOM_PASSAGE =", "A7_custom_test_cases.png", "Pipeline A – custom test cases (inputs and outputs)"),
+    ("PartB_Generative_RAG_QA.ipynb", "def log_item(r", "B1_execution_log_context_answers_flags.png", "Pipeline B – execution log: context, generated answer, Unanswerable flag"),
+    ("PartB_Generative_RAG_QA.ipynb", "eval_df[\"pred\"] = np.where", "B2_reference_scores_unanswerable_flag.png", "Pipeline B – reference scores and Unanswerable flag"),
+    ("PartB_Generative_RAG_QA.ipynb", "def faithfulness(context", "B3_faithfulness_llm_judge.png", "Pipeline B – Faithfulness via LLM-as-a-Judge (trace)"),
+    ("PartB_Generative_RAG_QA.ipynb", "eval_df = answer_relevance(eval_df)", "B4_answer_relevance.png", "Pipeline B – Answer Relevance computation"),
+    ("PartB_Generative_RAG_QA.ipynb", "final = pd.concat([agg(eval_df)", "B5_final_scores.png", "Pipeline B – final Faithfulness and Answer Relevance scores"),
+    ("PartB_Generative_RAG_QA.ipynb", "st = stress_df.groupby(\"variant\")", "B6_metric_stress_test.png", "Pipeline B – metric stress test"),
+    ("PartB_Generative_RAG_QA.ipynb", "corr = []", "B7_correlation_with_human_reference.png", "Pipeline B – correlation with human reference"),
+    ("PartB_Generative_RAG_QA.ipynb", "CUSTOM_PASSAGE =", "B8_custom_test_cases.png", "Pipeline B – custom test cases (inputs and outputs)"),
+]
+
+def trim(path, pad=20):
+    im = Image.open(path).convert("RGB")
+    bg = Image.new("RGB", im.size, (255, 255, 255))
+    bbox = ImageChops.difference(im, bg).getbbox()
+    if bbox:
+        im.crop((0, 0, im.width, min(im.height, bbox[3] + pad))).save(path)
+
+import os
+if os.environ.get("ONLY"):
+    SHOTS = [s for s in SHOTS if s[2].startswith(tuple(os.environ["ONLY"].split(",")))]
+exporter = HTMLExporter(template_name="lab")
+for nb_name, marker, fname, caption in SHOTS:
+    nb = nbformat.read(nb_name, as_version=4)
+    cells = [c for c in nb.cells if c.cell_type == "code" and marker in c.source]
+    assert len(cells) == 1, (nb_name, marker, len(cells))
+    stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+    mini = nbformat.v4.new_notebook(metadata=nb.metadata)
+    mini.cells = [nbformat.v4.new_markdown_cell(f"### {caption}\n`{nb_name}` — executed output — rendered {stamp} on {platform.node()}"), cells[0]]
+    html, _ = exporter.from_notebook_node(mini)
+    html = html.replace("</head>", "<style>body{width:1500px} .jp-OutputArea-output pre{font-size:12px}</style></head>")
+    with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False, encoding="utf-8") as f:
+        f.write(html)
+    png = (OUT / fname).resolve()
+    subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--screenshot={png}",
+                    "--window-size=1550,6000", "--virtual-time-budget=3000", Path(f.name).as_uri()],
+                   check=True, capture_output=True)
+    trim(png)
+    print("saved", png.name, Image.open(png).size)

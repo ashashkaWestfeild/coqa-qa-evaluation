@@ -1,0 +1,743 @@
+# %% [markdown]
+# # Assignment 1 (PS24) — Part B: Generative / RAG QA Pipeline & Evaluation
+# **Group 84** · AIMLCZG519 NLP Applications · member names, IDs and contributions are listed in `README.md`
+#
+#
+# **Dataset:** `stanfordnlp/coqa` (validation split)
+# **LLM infrastructure:** local **Ollama** server on an RTX 4060 Laptop GPU (8 GB)
+#
+# | Role | Model | Why |
+# |---|---|---|
+# | Retriever (dense embeddings) | `bge-m3` (568M, 1024-d) | strong multilingual dense retriever, runs locally |
+# | **Generator** (decoder-only) | `qwen3:8b` | 8B instruction-tuned decoder, Llama-3-8B class, fits in 8 GB |
+# | **Judge** (LLM-as-a-Judge) | `qwen3.5:9b` | a **different, newer** model, to reduce self-preference bias |
+#
+# ## Pipeline B architecture
+# ```
+#                       ┌────────────── offline indexing ───────────────┐
+#  CoQA story  ──► sentence splitter ──► 3-sentence chunks (stride 2) ──► bge-m3 embeddings
+#                                                                            │
+#  history + Q_t ──► bge-m3 query embedding ──► cosine top-3 chunks ─────────┘
+#                                                    │
+#                                   prompt (context + history + question + abstention rule)
+#                                                    ▼
+#                                     qwen3:8b (T = 0, think = off)  ──►  final answer text
+#                                                    │                     or "Unanswerable"
+#                                                    ▼
+#                      qwen3.5:9b judge ──► Faithfulness (claim-level NLI against retrieved context)
+#                      qwen3.5:9b + bge-m3 ──► Answer Relevance (reverse-question similarity + rubric − redundancy penalty)
+# ```
+
+# %%
+import os
+os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
+os.environ["HF_HUB_VERBOSITY"] = "error"
+os.environ["TRANSFORMERS_VERBOSITY"] = "error"
+import warnings
+warnings.filterwarnings("ignore")
+import re, json, math, string, random, time, hashlib, urllib.request, warnings
+from collections import Counter
+from pathlib import Path
+import numpy as np, pandas as pd
+import matplotlib.pyplot as plt
+from datasets import load_dataset
+import datasets
+datasets.utils.logging.set_verbosity_error(); datasets.disable_progress_bars()
+pd.set_option("display.max_colwidth", 90); pd.set_option("display.width", 220)
+SEED = 42; random.seed(SEED); np.random.seed(SEED)
+
+OLLAMA = "http://127.0.0.1:11434"   # not "localhost": on Windows that first tries IPv6 and adds ~2 s per request
+GEN_MODEL, JUDGE_MODEL, EMBED_MODEL = "qwen3:8b", "qwen3.5:9b", "bge-m3"
+N_PER_DOMAIN = 40          # answerable questions sampled per domain (5 domains -> 200)
+N_ADVERSARIAL = 50         # synthetic unanswerable (question paired with a foreign story)
+TOP_CHUNKS, CHUNK_SENTS, CHUNK_STRIDE = 3, 3, 2
+HISTORY_TURNS = 2
+UNANSWERABLE = "Unanswerable"
+
+OUT = Path("outputs/partB"); OUT.mkdir(parents=True, exist_ok=True)
+CACHE_FILE = OUT / "llm_cache.jsonl"
+
+def _post(path, body, timeout=900):
+    req = urllib.request.Request(OLLAMA + path, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+    return json.loads(urllib.request.urlopen(req, timeout=timeout).read())
+
+print("Ollama version:", json.loads(urllib.request.urlopen(OLLAMA + "/api/version").read())["version"])
+print("Local models:", [m["name"] for m in json.loads(urllib.request.urlopen(OLLAMA + "/api/tags").read())["models"]])
+
+# %% [markdown]
+# ### LLM client with a persistent cache
+# All calls are deterministic (temperature 0) and cached on disk keyed by a hash of the request. Re-running the notebook
+# reproduces the same numbers without re-querying the models.
+
+# %%
+_cache = {}
+if CACHE_FILE.exists():
+    for line in open(CACHE_FILE, encoding="utf-8"):
+        d = json.loads(line); _cache[d["key"]] = d["value"]
+print("cached LLM/embedding calls:", len(_cache))
+
+def _key(obj):
+    return hashlib.sha1(json.dumps(obj, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+def _store(k, v):
+    _cache[k] = v
+    with open(CACHE_FILE, "a", encoding="utf-8") as f:
+        f.write(json.dumps({"key": k, "value": v}, ensure_ascii=False) + "\n")
+
+def chat(model, system, user, schema=None, num_predict=512):
+    body = {"model": model, "stream": False, "think": False, "keep_alive": "30m",
+            "options": {"temperature": 0, "seed": SEED, "num_ctx": 4096, "num_predict": num_predict},
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+    if schema is not None:
+        body["format"] = schema
+    k = _key(body)
+    if k not in _cache:
+        r = _post("/api/chat", body)
+        _store(k, r["message"]["content"])
+    out = _cache[k]
+    return json.loads(out) if schema is not None else out.strip()
+
+def embed(texts):
+    """bge-m3 embeddings (L2-normalised), cached per text."""
+    res, todo = [None] * len(texts), []
+    for i, t in enumerate(texts):
+        k = _key({"embed": EMBED_MODEL, "t": t})
+        if k in _cache: res[i] = _cache[k]
+        else: todo.append(i)
+    for b in range(0, len(todo), 64):
+        idx = todo[b:b + 64]
+        vecs = _post("/api/embed", {"model": EMBED_MODEL, "input": [texts[i] for i in idx], "keep_alive": "30m"})["embeddings"]
+        for i, v in zip(idx, vecs):
+            v = (np.array(v) / np.linalg.norm(v)).round(6).tolist()
+            _store(_key({"embed": EMBED_MODEL, "t": texts[i]}), v); res[i] = v
+    return np.array(res)
+
+# %% [markdown]
+# ## 1. Evaluation sample
+# The test set is stratified, and each LLM call costs a few seconds on a laptop GPU:
+# * **200 answerable** questions, 40 per domain, *including yes/no* questions, which a generator can answer
+# * **all 67 natural unanswerable** questions (`unknown`)
+# * **50 adversarial unanswerable** questions (answerable question + story from another domain), as in Part A
+
+# %%
+def normalize_answer(s):
+    s = s.lower(); s = "".join(ch for ch in s if ch not in set(string.punctuation))
+    s = re.sub(r"\b(a|an|the)\b", " ", s); return " ".join(s.split())
+
+def token_f1(pred, gold):
+    p, g = normalize_answer(pred).split(), normalize_answer(gold).split()
+    if not p or not g: return float(p == g)
+    c = sum((Counter(p) & Counter(g)).values())
+    if c == 0: return 0.0
+    pr, rc = c / len(p), c / len(g); return 2 * pr * rc / (pr + rc)
+
+def answer_type(a):
+    n = normalize_answer(a)
+    return "unknown" if n in ("unknown", "unknow") else "yes/no" if n in ("yes", "no") else "span"
+
+rows = []
+for sid, ex in enumerate(load_dataset("stanfordnlp/coqa", split="validation")):
+    qs, A = ex["questions"], ex["answers"]
+    for t, (q, a, s, e) in enumerate(zip(qs, A["input_text"], A["answer_start"], A["answer_end"])):
+        rows.append(dict(story_id=sid, turn=t + 1, source=ex["source"], story=ex["story"], question=q, answer=a,
+                         r_start=s, r_end=e, history=[(qs[i], A["input_text"][i]) for i in range(t)], atype=answer_type(a)))
+val = pd.DataFrame(rows)
+
+answerable = val[val.atype != "unknown"].groupby("source").sample(N_PER_DOMAIN, random_state=SEED)
+natural_unk = val[val.atype == "unknown"]
+if os.environ.get("QUICK"):                                   # smoke-test mode for development
+    answerable, natural_unk, N_ADVERSARIAL = answerable.groupby("source").head(2), natural_unk.head(3), 3
+rng = np.random.default_rng(SEED)
+by_src = {s: g.drop_duplicates("story_id")[["story_id", "story"]].values.tolist() for s, g in val.groupby("source")}
+adv = []
+for _, r in val[(val.atype == "span") & (val.turn > 1)].sample(N_ADVERSARIAL, random_state=SEED + 7).iterrows():
+    o = rng.choice([s for s in by_src if s != r.source]); sid, story = by_src[o][rng.integers(len(by_src[o]))]
+    adv.append(dict(story_id=sid, turn=0, source=f"adv:{o}", story=story, question=r.question, answer="unknown",
+                    r_start=-1, r_end=-1, history=[], atype="unknown"))
+eval_df = pd.concat([answerable.assign(split="answerable"), natural_unk.assign(split="natural-unknown"),
+                     pd.DataFrame(adv).assign(split="adversarial")], ignore_index=True)
+eval_df["uid"] = range(len(eval_df))
+display(eval_df.groupby(["split", "atype"]).size().to_frame("N"))
+
+# %% [markdown]
+# ## 2. Retrieval: chunking and dense retrieval with bge-m3
+# Each story is split into overlapping 3-sentence chunks (stride 2). The query is the last two conversation turns plus the
+# current question, so pronouns such as "*she*" can still find the right chunk. The top 3 chunks, kept in document order, form the context.
+# **Context recall** is the share of answerable questions whose gold *rationale* (CoQA's highlighted evidence span) is at least 50 % covered by the retrieved chunks.
+
+# %%
+def chunk_story(story):
+    spans, start = [], 0
+    for m in re.finditer(r"[^.!?\n]+(?:[.!?]+[\"')\]]*|\n|$)", story):
+        if m.group().strip(): spans.append((m.start(), m.end()))
+    chunks = []
+    for i in range(0, max(len(spans) - CHUNK_SENTS, 0) + 1, CHUNK_STRIDE):
+        s, e = spans[i][0], spans[min(i + CHUNK_SENTS, len(spans)) - 1][1]
+        chunks.append(dict(start=s, end=e, text=" ".join(story[s:e].split())))
+    if spans and chunks[-1]["end"] < spans[-1][1]:                     # make sure the tail is covered
+        s = spans[max(len(spans) - CHUNK_SENTS, 0)][0]; chunks.append(dict(start=s, end=spans[-1][1], text=" ".join(story[s:].split())))
+    return chunks
+
+story_chunks = {sid: chunk_story(st) for sid, st in eval_df.drop_duplicates("story_id")[["story_id", "story"]].values}
+all_chunk_texts = [c["text"] for cs in story_chunks.values() for c in cs]
+_ = embed(all_chunk_texts)
+print(f"{len(story_chunks)} stories -> {len(all_chunk_texts)} chunks embedded "
+      f"(avg {len(all_chunk_texts)/len(story_chunks):.1f} chunks/story)")
+
+def build_query(question, history):
+    return " ".join([f"{q} {a}" for q, a in history[-HISTORY_TURNS:]] + [question])
+
+def retrieve(row):
+    chunks = story_chunks[row.story_id]
+    C = embed([c["text"] for c in chunks]); qv = embed([build_query(row.question, row.history)])[0]
+    sims = C @ qv
+    top = sorted(np.argsort(-sims)[:TOP_CHUNKS])                          # keep document order
+    return [dict(chunks[i], score=float(sims[i])) for i in top]
+
+eval_df["retrieved"] = eval_df.apply(retrieve, axis=1)
+eval_df["context"] = eval_df.retrieved.map(lambda rs: "\n".join(f"[{i+1}] {c['text']}" for i, c in enumerate(rs)))
+
+def rationale_coverage(row):
+    if row.r_start < 0: return np.nan
+    covered = set()
+    for c in row.retrieved: covered |= set(range(max(c["start"], row.r_start), min(c["end"], row.r_end)))
+    return len(covered) / max(row.r_end - row.r_start, 1)
+eval_df["rationale_cov"] = eval_df.apply(rationale_coverage, axis=1)
+print(f"Context recall (rationale >= 50% covered) on answerable questions: {(eval_df.rationale_cov >= 0.5).sum()}/"
+      f"{eval_df.rationale_cov.notna().sum()} = {(eval_df.rationale_cov.dropna() >= 0.5).mean():.3f}")
+
+# %% [markdown]
+# ## 3. Generation with qwen3:8b, prompted to state "Unanswerable"
+
+# %%
+GEN_SYSTEM = """You are a careful reading-comprehension assistant taking part in a conversation about a document.
+Rules:
+1. Use ONLY the information in the CONTEXT passages. Never use outside knowledge or guess.
+2. Use the CONVERSATION SO FAR to resolve pronouns and elliptical questions.
+3. Answer briefly and directly, like a person replying in a conversation (usually a short phrase of 1-10 words).
+   For yes/no questions start with "Yes" or "No".
+4. If the CONTEXT does not contain the information needed to answer, reply with exactly: Unanswerable"""
+
+def gen_prompt(row):
+    hist = "\n".join(f"Q: {q}\nA: {a}" for q, a in row.history[-HISTORY_TURNS:]) or "(none)"
+    return f"CONTEXT:\n{row.context}\n\nCONVERSATION SO FAR:\n{hist}\n\nQUESTION: {row.question}\nANSWER:"
+
+def is_unanswerable(ans):
+    return normalize_answer(ans).startswith("unanswerable")
+
+eval_df["generated"] = [chat(GEN_MODEL, GEN_SYSTEM, gen_prompt(r), num_predict=64) for r in eval_df.itertuples()]
+eval_df["unanswerable_flag"] = eval_df.generated.map(is_unanswerable)
+print(f"answers generated for {len(eval_df)} questions; flagged Unanswerable: {eval_df.unanswerable_flag.sum()}")
+
+# %% [markdown]
+# ### 3.1 Execution log: input context, generated responses and "Unanswerable" flags
+
+# %%
+def log_item(r, width=110):
+    print("=" * width)
+    print(f"uid={r.uid} | split={r.split} | domain={r.source} | turn={r.turn}")
+    print("RETRIEVED CONTEXT:")
+    for line in r.context.split("\n"):
+        print("   ", line[:width * 2])
+    print("HISTORY  :", " | ".join(f"Q: {q} A: {a}" for q, a in r.history[-HISTORY_TURNS:]) or "(none)")
+    print("QUESTION :", r.question)
+    print("GENERATED:", r.generated, "   <-- UNANSWERABLE FLAG" if r.unanswerable_flag else "")
+    print("GOLD     :", r.answer)
+
+show = pd.concat([eval_df[eval_df.split == "answerable"].sample(4, random_state=3),
+                  eval_df[(eval_df.split == "natural-unknown")].sample(2, random_state=3),
+                  eval_df[eval_df.split == "adversarial"].sample(2, random_state=3)])
+for r in show.itertuples():
+    log_item(r)
+
+with open(OUT / "pipelineB_execution_log.txt", "w", encoding="utf-8") as f:
+    for r in eval_df.itertuples():
+        f.write(f"[uid {r.uid}] split={r.split} domain={r.source}\nCONTEXT:\n{r.context}\n"
+                f"HISTORY: {r.history[-HISTORY_TURNS:]}\nQUESTION: {r.question}\nGENERATED: {r.generated}"
+                f"{'  [UNANSWERABLE FLAG]' if r.unanswerable_flag else ''}\nGOLD: {r.answer}\n\n")
+print("\nfull log ->", OUT / "pipelineB_execution_log.txt")
+
+# %% [markdown]
+# ### 3.2 Reference-based scores and the unanswerable flag
+# CoQA token-F1/EM against the human gold answers. A prediction of "Unanswerable" is mapped to `unknown`.
+
+# %%
+eval_df["pred"] = np.where(eval_df.unanswerable_flag, "unknown", eval_df.generated)
+eval_df["f1"] = [token_f1(p, g) for p, g in zip(eval_df.pred, eval_df.answer)]
+eval_df["em"] = [float(normalize_answer(p) == normalize_answer(g)) for p, g in zip(eval_df.pred, eval_df.answer)]
+ref = eval_df.groupby(["split", "atype"]).agg(N=("f1", "size"), EM=("em", "mean"), F1=("f1", "mean"),
+                                              unanswerable_rate=("unanswerable_flag", "mean")).round(3)
+display(ref)
+yt, yp = (eval_df.atype == "unknown").values, eval_df.unanswerable_flag.values
+tp, fp, fn = (yt & yp).sum(), (~yt & yp).sum(), (yt & ~yp).sum()
+P, R = tp / max(tp + fp, 1), tp / max(tp + fn, 1)
+print(f"'Unanswerable' flag: precision={P:.3f} recall={R:.3f} F1={2*P*R/max(P+R,1e-9):.3f} (TP={tp}, FP={fp}, FN={fn})")
+cov_ok = eval_df[(eval_df.split == "answerable")]
+print("False 'Unanswerable' rate on answerable questions | rationale retrieved: "
+      f"{cov_ok[cov_ok.rationale_cov >= .5].unanswerable_flag.mean():.3f} | rationale NOT retrieved: "
+      f"{cov_ok[cov_ok.rationale_cov < .5].unanswerable_flag.mean():.3f}")
+
+# %% [markdown]
+# ## 4. Metric-validation set (stress test)
+# Before trusting the metrics, we check that they react to known failure modes. We take 25 answerable questions where the system
+# answer was correct (F1 ≥ 0.5) and build five controlled variants of each answer:
+#
+# | Variant | Construction | Expected Faithfulness | Expected Relevance |
+# |---|---|---|---|
+# | `original` | system answer | high | high |
+# | `off_topic` | gold answer to a *different* turn of the same story: fluent and grounded, but misses the question | high *if checked in isolation*; see §10 | **low** |
+# | `circular` | restates the question without answering it | n/a | **low** |
+# | `redundant` | correct answer padded with repetition | high | **penalised** |
+# | `hallucinated` | gold answer taken from a *different story* | **low** | medium |
+
+# %%
+ok = eval_df[(eval_df.split == "answerable") & (eval_df.f1 >= 0.5) & (~eval_df.unanswerable_flag) & (eval_df.atype == "span")]
+stress_src = ok.sample(min(3 if os.environ.get("QUICK") else 25, len(ok)), random_state=SEED)
+other_story_answers = val[(val.atype == "span")]
+stress = []
+for r in stress_src.itertuples():
+    same_story = val[(val.story_id == r.story_id) & (val.turn != r.turn) & (val.atype == "span")]
+    off = same_story.sample(1, random_state=r.uid).answer.iloc[0]
+    hall = other_story_answers[other_story_answers.story_id != r.story_id].sample(1, random_state=r.uid).answer.iloc[0]
+    q = r.question.rstrip(" ?")
+    variants = {
+        "original": r.generated,
+        "off_topic": off[0].upper() + off[1:] + ".",
+        "circular": f"Well, {q[0].lower() + q[1:]} is exactly what the question is asking about, so that is the answer to {q[0].lower() + q[1:]}.",
+        "redundant": f"{r.generated}. To repeat, {r.generated}. In other words, the answer is {r.generated}, which is {r.generated}.",
+        "hallucinated": hall[0].upper() + hall[1:] + ".",
+    }
+    for v, a in variants.items():
+        stress.append(dict(uid=f"S{r.uid}-{v}", variant=v, story_id=r.story_id, question=r.question, history=r.history,
+                           context=r.context, generated=a, answer=r.answer))
+stress_df = pd.DataFrame(stress)
+display(stress_df[stress_df.uid.str.startswith(f"S{stress_src.uid.iloc[0]}-")][["variant", "question", "generated"]])
+
+# %% [markdown]
+# ## 5. Faithfulness (groundedness) with an LLM-as-a-Judge
+#
+# **Method** (claim-level natural-language inference, as in RAGAS faithfulness and FActScore):
+# 1. The judge (`qwen3.5:9b`) breaks the answer into atomic, self-contained claims. The question is used only to make a short answer self-contained, so "*white*" becomes "*Cotton was white*".
+# 2. For each claim, the judge writes a short justification and then a verdict, **SUPPORTED** or **NOT_SUPPORTED**, using the **retrieved context only**. The reasoning comes before the verdict, a chain-of-thought-then-decide pattern.
+# 3. $\text{Faithfulness} = \dfrac{\#\text{supported claims}}{\#\text{claims}} \in [0,1]$
+#
+# An **"Unanswerable"** output is turned into the claim *"the context does not contain the information needed to answer the question"*.
+# The judge verifies it like any other claim, so the score also rewards *justified* abstentions and penalises lazy ones.
+
+# %%
+FAITH_SYSTEM = """You are a meticulous fact-checking judge. You verify whether an ANSWER is fully grounded in a CONTEXT.
+You must ignore your own world knowledge: a claim is SUPPORTED only if the CONTEXT states it or it follows directly
+from the CONTEXT. Claims that are plausible but not stated in the CONTEXT are NOT_SUPPORTED."""
+
+FAITH_SCHEMA = {"type": "object", "properties": {"claims": {"type": "array", "items": {"type": "object", "properties": {
+    "claim": {"type": "string"}, "reasoning": {"type": "string"},
+    "verdict": {"type": "string", "enum": ["SUPPORTED", "NOT_SUPPORTED"]}}, "required": ["claim", "reasoning", "verdict"]}}},
+    "required": ["claims"]}
+
+def faith_prompt(context, question, answer):
+    if is_unanswerable(answer):
+        answer = "Unanswerable (i.e. the context does not contain the information needed to answer the question)"
+    return f"""CONTEXT:
+{context}
+
+QUESTION (only to interpret the answer): {question}
+ANSWER: {answer}
+
+Step 1: Decompose the ANSWER into atomic, self-contained factual claims (use the question to make short answers
+self-contained, e.g. Q "What color was Cotton?" A "white" -> "Cotton was white."). If the answer says the question is
+unanswerable, produce exactly one claim: "The context does not contain the information needed to answer the question."
+Step 2: For each claim, write a one-sentence reasoning that quotes or points to the relevant CONTEXT, then give the verdict.
+Return JSON."""
+
+def faithfulness(context, question, answer):
+    out = chat(JUDGE_MODEL, FAITH_SYSTEM, faith_prompt(context, question, answer), FAITH_SCHEMA)
+    claims = out.get("claims", [])
+    if not claims: return 0.0, out
+    return sum(c["verdict"] == "SUPPORTED" for c in claims) / len(claims), out
+
+for df in (eval_df, stress_df):
+    res = [faithfulness(r.context, r.question, r.generated) for r in df.itertuples()]
+    df["faithfulness"] = [s for s, _ in res]; df["faith_judge"] = [o for _, o in res]
+print(f"faithfulness judged for {len(eval_df) + len(stress_df)} answers")
+
+ex = eval_df[eval_df.split == "answerable"].sort_values("faithfulness").iloc[0]
+print("\nExample judge trace (lowest-faithfulness answerable item):")
+print("Q:", ex.question, "| A:", ex.generated, "| gold:", ex.answer)
+print(json.dumps(ex.faith_judge, indent=2, ensure_ascii=False)[:1500])
+
+# %% [markdown]
+# ## 6. Answer Relevance
+#
+# Relevance should measure how well the answer **addresses the user's question**, regardless of the context. Two
+# independent signals are combined, then a deterministic penalty is applied for redundant or circular phrasing:
+#
+# **(a) Reverse-question similarity, $AR_{sim}$** (RAGAS answer relevancy). The judge sees **only the answer** and the previous
+# conversation turns, never the actual question or the context, and writes $n=3$ questions the answer would directly respond to.
+# $AR_{sim}=\frac1n\sum_i \cos\big(E(q_i),E(q)\big)$ with `bge-m3` embeddings $E$. An answer that misses the question produces
+# reverse questions about something else, so the similarity drops. A non-committal answer is scored 0.
+#
+# **(b) Rubric judge, $AR_{judge}$.** The judge sees the question and the answer, but not the context, and rates how directly the answer addresses
+# the core of the question on a 1–5 scale, with flags for *misses the core question*, *redundant* and *circular*. This is mapped to $[0,1]$ by $(s-1)/4$.
+#
+# **(c) Redundancy/circularity penalty, $P$** (deterministic, so it cannot be gamed by judge leniency):
+# * repetition $= 1-\dfrac{\#\text{unique word trigrams}}{\#\text{word trigrams}}$
+# * circularity $= $ share of the answer's content words copied from the question, applied only when the answer adds fewer than 2 new content words
+# * $P=\min\big(1,\ \text{repetition}+0.5\cdot\text{circularity}\big)$
+#
+# $$AR=\Big(\tfrac12 AR_{sim}+\tfrac12 AR_{judge}\Big)\,(1-P)$$
+#
+# AR is reported for questions the system **answered**. Abstentions are judged by the Unanswerable precision and recall, and by faithfulness.
+
+# %%
+REVQ_SYSTEM = "You reverse-engineer conversations. Given an answer, you infer which question it is answering."
+REVQ_SCHEMA = {"type": "object", "properties": {"noncommittal": {"type": "boolean"},
+               "questions": {"type": "array", "items": {"type": "string"}, "minItems": 3, "maxItems": 3}},
+               "required": ["noncommittal", "questions"]}
+
+def revq_prompt(history, answer):
+    hist = "\n".join(f"Q: {q}\nA: {a}" for q, a in history[-HISTORY_TURNS:]) or "(none)"
+    return f"""CONVERSATION SO FAR:
+{hist}
+
+NEXT ANSWER GIVEN: {answer}
+
+Write 3 different short questions that the NEXT ANSWER would be a direct, natural response to (as the next turn of this
+conversation). Also set "noncommittal" to true if the answer is evasive, vague or does not commit to any information
+(e.g. "I don't know", "it depends", restating the question), else false. Return JSON."""
+
+RUBRIC_SYSTEM = """You are a strict judge of ANSWER RELEVANCE in a conversational QA system. You judge only whether the answer
+addresses the user's question - NOT whether it is factually correct (you are not given the source document)."""
+RUBRIC_SCHEMA = {"type": "object", "properties": {
+    "reasoning": {"type": "string"},
+    "misses_core_question": {"type": "boolean"}, "redundant": {"type": "boolean"}, "circular": {"type": "boolean"},
+    "score": {"type": "integer", "enum": [1, 2, 3, 4, 5]}},
+    "required": ["reasoning", "misses_core_question", "redundant", "circular", "score"]}
+
+def rubric_prompt(history, question, answer):
+    hist = "\n".join(f"Q: {q}\nA: {a}" for q, a in history[-HISTORY_TURNS:]) or "(none)"
+    return f"""CONVERSATION SO FAR:
+{hist}
+
+QUESTION: {question}
+ANSWER: {answer}
+
+Rate how well the ANSWER addresses the QUESTION:
+5 = directly and concisely answers exactly what was asked
+4 = answers the question with minor extra or missing detail
+3 = partially addresses it, or answers with noticeable padding / repetition
+2 = mostly misses the core of the question, or is circular / heavily redundant
+1 = does not address the question at all (off-topic, evasive, or merely restates the question)
+Flags: misses_core_question (fluent but about something else), redundant (repeats itself),
+circular (restates the question instead of answering). Give a one-sentence reasoning first. Return JSON."""
+
+STOP = set("a an the of to in on at for and or but is are was were be been being do does did what who whom whose which when "
+           "where why how that this these those it its he she they them his her their i you we me my your our with by from as "
+           "about into than then so if not no yes there here have has had will would can could should".split())
+
+def redundancy_penalty(question, answer):
+    toks = normalize_answer(answer).split()
+    tri = [tuple(toks[i:i + 3]) for i in range(len(toks) - 2)]
+    repetition = 1 - len(set(tri)) / len(tri) if len(tri) >= 2 else 0.0
+    content = [t for t in toks if t not in STOP]
+    qset = set(normalize_answer(question).split())
+    new = [t for t in content if t not in qset]
+    circularity = (1 - len(new) / len(content)) if content and len(set(new)) < 2 else 0.0
+    return min(1.0, repetition + 0.5 * circularity), repetition, circularity
+
+def answer_relevance(df):
+    answered = ~df.generated.map(is_unanswerable)
+    revq = [chat(JUDGE_MODEL, REVQ_SYSTEM, revq_prompt(r.history, r.generated), REVQ_SCHEMA) if a else None
+            for r, a in zip(df.itertuples(), answered)]
+    rub = [chat(JUDGE_MODEL, RUBRIC_SYSTEM, rubric_prompt(r.history, r.question, r.generated), RUBRIC_SCHEMA) if a else None
+           for r, a in zip(df.itertuples(), answered)]
+    sims = []
+    for r, rq in zip(df.itertuples(), revq):
+        if rq is None: sims.append(np.nan); continue
+        if rq["noncommittal"] or not rq["questions"]: sims.append(0.0); continue
+        E = embed(rq["questions"][:3]); qv = embed([r.question])[0]
+        sims.append(float(np.mean(E @ qv)))
+    df["revq"], df["rubric"], df["AR_sim"] = revq, rub, sims
+    df["AR_judge"] = [(x["score"] - 1) / 4 if x else np.nan for x in rub]
+    pen = [redundancy_penalty(q, a) if ok else (np.nan, np.nan, np.nan) for q, a, ok in zip(df.question, df.generated, answered)]
+    df["penalty"], df["repetition"], df["circularity"] = zip(*pen)
+    df["answer_relevance"] = (0.5 * df.AR_sim + 0.5 * df.AR_judge) * (1 - df.penalty)
+    return df
+
+eval_df = answer_relevance(eval_df); stress_df = answer_relevance(stress_df)
+print(f"answer relevance computed for {eval_df.answered.sum() if 'answered' in eval_df else (~eval_df.unanswerable_flag).sum()} answered questions and {len(stress_df)} stress-test variants")
+r0 = eval_df[eval_df.revq.notna()].iloc[0]
+print("Example — Q:", r0.question, "| A:", r0.generated)
+print("  reverse questions:", r0.revq["questions"], f"-> AR_sim={r0.AR_sim:.3f}")
+print("  rubric:", r0.rubric, f"-> AR_judge={r0.AR_judge:.2f} | penalty={r0.penalty:.2f} | AR={r0.answer_relevance:.3f}")
+
+# %% [markdown]
+# ## 7. Final evaluation scores: Faithfulness and Answer Relevance
+
+# %%
+eval_df["answered"] = ~eval_df.unanswerable_flag
+def agg(g):
+    a = g[g.answered]
+    return pd.Series({"N": len(g), "answered": len(a), "Faithfulness (all)": g.faithfulness.mean(),
+                      "Faithfulness (answered)": a.faithfulness.mean() if len(a) else np.nan,
+                      "Faithfulness (abstentions)": g[~g.answered].faithfulness.mean() if (~g.answered).any() else np.nan,
+                      "AR_sim": a.AR_sim.mean(), "AR_judge": a.AR_judge.mean(), "penalty": a.penalty.mean(),
+                      "Answer Relevance": a.answer_relevance.mean(), "token-F1 vs gold": g.f1.mean()})
+final = pd.concat([agg(eval_df).to_frame("OVERALL").T, eval_df.groupby("split").apply(agg)])
+display(final.round(3))
+final.round(4).to_csv(OUT / "pipelineB_final_scores.csv")
+print(f"\n>>> FINAL (all {len(eval_df)} questions): Faithfulness = {eval_df.faithfulness.mean():.3f} | "
+      f"Answer Relevance (answered) = {eval_df[eval_df.answered].answer_relevance.mean():.3f}")
+display(eval_df[eval_df.split == "answerable"].groupby("source").apply(agg)[["N", "Faithfulness (all)", "Answer Relevance", "token-F1 vs gold"]].round(3))
+
+# %%
+fig, axes = plt.subplots(1, 3, figsize=(16, 4.2))
+ax = axes[0]
+ax.hist([eval_df[eval_df.answered].faithfulness, eval_df[~eval_df.answered].faithfulness], bins=np.linspace(0, 1, 11),
+        label=["answered", "abstained (Unanswerable)"], stacked=True)
+ax.set(title="Faithfulness distribution", xlabel="faithfulness", ylabel="# questions"); ax.legend()
+ax = axes[1]
+a = eval_df[eval_df.answered]
+ax.hist([a.AR_sim, a.AR_judge, a.answer_relevance], bins=np.linspace(0, 1, 11), label=["AR_sim", "AR_judge", "AR (combined)"])
+ax.set(title="Answer-relevance components (answered)", xlabel="score"); ax.legend()
+ax = axes[2]
+for s, m in zip(["answerable", "natural-unknown", "adversarial"], ["o", "^", "s"]):
+    g = a[a.split == s]
+    ax.scatter(g.answer_relevance, g.faithfulness + np.random.uniform(-.02, .02, len(g)), marker=m, alpha=.6, label=s)
+ax.set(title="Faithfulness vs Answer Relevance", xlabel="answer relevance", ylabel="faithfulness (jittered)"); ax.legend()
+plt.tight_layout(); plt.savefig(OUT / "pipelineB_score_distributions.png", dpi=150); plt.show()
+
+# %% [markdown]
+# ## 8. Do the metrics catch the failure modes they should? (stress-test results)
+
+# %%
+st = stress_df.groupby("variant").agg(faithfulness=("faithfulness", "mean"), AR_sim=("AR_sim", "mean"), AR_judge=("AR_judge", "mean"),
+                                      penalty=("penalty", "mean"), answer_relevance=("answer_relevance", "mean"),
+                                      gold_F1=("generated", lambda s: np.mean([token_f1(x, g) for x, g in zip(s, stress_df.loc[s.index, "answer"])])))
+st = st.loc[["original", "off_topic", "circular", "redundant", "hallucinated"]]
+display(st.round(3))
+fig, ax = plt.subplots(figsize=(10, 4))
+st[["faithfulness", "AR_sim", "AR_judge", "answer_relevance"]].plot.bar(ax=ax, rot=0)
+ax.set(title="Metric response to controlled answer perturbations (25 items each)", ylabel="mean score", ylim=(0, 1.05))
+ax.grid(alpha=.3, axis="y"); plt.tight_layout(); plt.savefig(OUT / "metric_stress_test.png", dpi=150); plt.show()
+for v in ["off_topic", "circular", "redundant", "hallucinated"]:
+    d = stress_df[stress_df.variant == v].answer_relevance.values - stress_df[stress_df.variant == "original"].answer_relevance.values
+    f = stress_df[stress_df.variant == v].faithfulness.values - stress_df[stress_df.variant == "original"].faithfulness.values
+    print(f"{v:<13} ΔAR vs original: {np.nanmean(d):+.3f} (AR lower in {np.mean(d < 0):.0%} of items) | "
+          f"ΔFaithfulness: {np.nanmean(f):+.3f}")
+
+# %% [markdown]
+# ## 9. How well do the metrics agree with human judgement?
+# The CoQA gold answers were written by human annotators, so **token-F1 against the gold answer** serves as a proxy for human correctness.
+# We report Spearman ρ and Kendall τ, implemented from scratch over ranks, between each automatic metric and this proxy.
+# `human_annotation_sheet.csv` is also exported so group members can rate 40 answers by hand. If the filled sheet is present,
+# the same correlations are computed against the real human ratings.
+
+# %%
+def rankdata(x):
+    x = np.asarray(x, float); order = np.argsort(x, kind="mergesort"); r = np.empty(len(x)); i = 0
+    while i < len(x):
+        j = i
+        while j + 1 < len(x) and x[order[j + 1]] == x[order[i]]: j += 1
+        r[order[i:j + 1]] = (i + j) / 2 + 1; i = j + 1
+    return r
+def spearman(a, b):
+    ra, rb = rankdata(a), rankdata(b); return float(np.corrcoef(ra, rb)[0, 1])
+def kendall_tau_b(a, b):
+    a, b = np.asarray(a), np.asarray(b); n = len(a); C = D = Ta = Tb = 0
+    for i in range(n):
+        da, db = np.sign(a[i] - a[i + 1:]), np.sign(b[i] - b[i + 1:])
+        C += np.sum(da * db > 0); D += np.sum(da * db < 0); Ta += np.sum((da == 0) & (db != 0)); Tb += np.sum((db == 0) & (da != 0))
+    return float((C - D) / math.sqrt((C + D + Ta) * (C + D + Tb))) if (C + D) else float("nan")
+
+ans_items = eval_df[(eval_df.split == "answerable") & eval_df.answered].copy()
+ans_items["correct"] = (ans_items.f1 >= 0.5).astype(float)
+corr = []
+for m in ["faithfulness", "AR_sim", "AR_judge", "answer_relevance"]:
+    corr.append(dict(metric=m, spearman_vs_F1=spearman(ans_items[m], ans_items.f1), kendall_vs_F1=kendall_tau_b(ans_items[m], ans_items.f1),
+                     mean_if_correct=ans_items[ans_items.correct == 1][m].mean(), mean_if_wrong=ans_items[ans_items.correct == 0][m].mean()))
+corr = pd.DataFrame(corr).round(3)
+display(corr)
+print(f"N = {len(ans_items)} answered answerable questions; {int(ans_items.correct.sum())} judged correct by gold F1 >= 0.5")
+
+sheet = eval_df.sample(min(40, len(eval_df)), random_state=SEED)[["uid", "split", "context", "question", "generated", "answer"]].copy()
+sheet["human_faithful_0_1"] = ""; sheet["human_relevance_1_5"] = ""
+sheet_path = OUT / "human_annotation_sheet.csv"
+filled = OUT / "human_annotation_sheet_FILLED.csv"
+if not sheet_path.exists(): sheet.to_csv(sheet_path, index=False)
+if filled.exists():
+    h = pd.read_csv(filled).merge(eval_df[["uid", "faithfulness", "answer_relevance"]], on="uid").dropna()
+    print("Human-vs-metric Spearman: faithfulness", round(spearman(h.human_faithful_0_1, h.faithfulness), 3),
+          "| relevance", round(spearman(h.human_relevance_1_5, h.answer_relevance), 3))
+else:
+    print("Human annotation sheet exported to", sheet_path, "(fill it and save as *_FILLED.csv to enable this check)")
+
+# %% [markdown]
+# ### 9.1 Disagreement cases: where the metrics and the human reference diverge
+
+# %%
+cols = ["source", "question", "generated", "answer", "f1", "faithfulness", "answer_relevance"]
+print("Faithful and relevant, yet WRONG according to the human gold answer (top 6):")
+display(ans_items[(ans_items.faithfulness == 1) & (ans_items.answer_relevance > .7) & (ans_items.f1 == 0)][cols].head(6).round(2))
+print("Low faithfulness, yet CORRECT according to the gold answer (judge false negatives):")
+display(ans_items[(ans_items.faithfulness < 1) & (ans_items.f1 >= .5)][cols].head(6).round(2))
+print("Lowest answer relevance among answered questions:")
+display(eval_df[eval_df.answered].sort_values("answer_relevance")[cols].head(6).round(2))
+
+# %% [markdown]
+# ### 9.2 Diagnostic: why are some *correct* yes/no answers scored unfaithful?
+# Section 9.1 lists correct "Yes"/"No" answers with faithfulness 0. The first trace in §5 suggests a **polarity** error: for
+# "*Did he admire the temple from afar? No*", the judge wrote the claim "*he climbed the temple*" and marked it NOT_SUPPORTED.
+# **Hypothesis test:** re-judge only the answered yes/no questions with an extra instruction that forces the claim to carry the
+# answer's polarity. If polarity were the cause, the score should rise. The main scores above are left unchanged.
+
+# %%
+FAITH_POLARITY_NOTE = """
+IMPORTANT for yes/no answers: the claim must carry the answer's polarity. Combine the question and the answer into one
+declarative statement, e.g. Q "Did she live alone?" A "No" -> "She did not live alone."; Q "Was it raining?" A "Yes" -> "It was raining."
+Then judge THAT statement against the context."""
+
+yn = eval_df[(eval_df.atype == "yes/no") & eval_df.answered & eval_df.generated.str.lower().str.match(r"^\s*(yes|no)(\W|$)")].copy()
+yn["faith_polarity"] = [sum(c["verdict"] == "SUPPORTED" for c in o["claims"]) / max(len(o["claims"]), 1)
+                        for o in (chat(JUDGE_MODEL, FAITH_SYSTEM, faith_prompt(r.context, r.question, r.generated) + FAITH_POLARITY_NOTE, FAITH_SCHEMA)
+                                  for r in yn.itertuples())]
+yn["correct"] = yn.f1 >= 0.5
+print(f"Answered yes/no questions: {len(yn)} ({yn.correct.mean():.0%} correct vs gold)")
+print(f"  mean faithfulness, original judge prompt      : {yn.faithfulness.mean():.3f}"
+      f"  (correct answers scored 0: {((yn.faithfulness == 0) & yn.correct).sum()})")
+print(f"  mean faithfulness, polarity-aware judge prompt: {yn.faith_polarity.mean():.3f}"
+      f"  (correct answers scored 0: {((yn.faith_polarity == 0) & yn.correct).sum()})")
+span_ans = eval_df[(eval_df.split == "answerable") & (eval_df.atype == "span") & eval_df.answered]
+print(f"  for reference, span answers (original prompt) : {span_ans.faithfulness.mean():.3f}")
+
+# %% [markdown]
+# ### 9.3 Pipeline A vs Pipeline B on the same questions
+# Pipeline A's Top-K outputs (`outputs/partA/pipelineA_topk_candidates.jsonl`) are joined on (story, turn) for the natural questions in this sample.
+
+# %%
+pa_path = Path("outputs/partA/pipelineA_topk_candidates.jsonl")
+if pa_path.exists():
+    pa = {}
+    for line in open(pa_path, encoding="utf-8"):
+        d = json.loads(line)
+        if d["split"] == "natural":
+            top = d["topk"][0]
+            pa[(d["story_id"], d["turn"])] = "unknown" if top["no_answer_flag"] else top["text"]
+    nat = eval_df[eval_df.split != "adversarial"].copy()
+    nat["predA"] = [pa.get((s, t)) for s, t in zip(nat.story_id, nat.turn)]
+    nat = nat[nat.predA.notna()]
+    nat["f1_A"] = [token_f1(p, g) for p, g in zip(nat.predA, nat.answer)]
+    cmp = nat.groupby("atype").agg(N=("f1", "size"), F1_pipelineA=("f1_A", "mean"), F1_pipelineB=("f1", "mean")).round(3)
+    display(cmp)
+    print(f"Overall on {len(nat)} shared questions: Pipeline A F1 = {nat.f1_A.mean():.3f} | Pipeline B F1 = {nat.f1.mean():.3f}")
+else:
+    print("Run PartA_Extractive_QA.ipynb first to enable this comparison.")
+
+# %% [markdown]
+# ## 9.4 Custom test cases (hand-written passage, not from CoQA)
+# This is a live conversation. Each question sees the system's own previous answers as history. The passage matches the one in Part A, so the two pipelines can be compared directly.
+
+# %%
+CUSTOM_PASSAGE = ("The Riverside Public Library opened in 1932 in a small brick building on Mill Street. It was founded by "
+    "Margaret Okafor, a retired schoolteacher who donated 600 books from her own collection. In 1975 the library moved to a "
+    "larger building next to the town hall, and today it holds more than 80,000 books. The library is open from Monday to "
+    "Saturday, and every Thursday evening it hosts a free chess club for teenagers.")
+CUSTOM_QS = ["When did the Riverside Public Library open?", "Who founded it?", "How many books did she donate?",
+             "Where did the library move in 1975?", "Is the library open on Sundays?",
+             "How much does the chess club cost?", "What is the name of the head librarian today?",
+             "Who won the chess tournament in 2019?"]
+story_chunks["custom"] = chunk_story(CUSTOM_PASSAGE)
+hist, crow = [], []
+for q in CUSTOM_QS:
+    r = pd.Series(dict(story_id="custom", question=q, history=list(hist)))
+    r["context"] = "\n".join(f"[{i+1}] {c['text']}" for i, c in enumerate(retrieve(r)))
+    a = chat(GEN_MODEL, GEN_SYSTEM, gen_prompt(r), num_predict=64)
+    crow.append(dict(question=q, history=list(hist), context=r.context, generated=a, unanswerable_flag=is_unanswerable(a),
+                     faithfulness=faithfulness(r.context, q, a)[0]))
+    hist.append((q, a))
+custom_df = answer_relevance(pd.DataFrame(crow))
+print("PASSAGE:", CUSTOM_PASSAGE)
+for r in custom_df.itertuples():
+    print("-" * 110)
+    print("RETRIEVED CONTEXT:", r.context.replace("\n", " | ")[:400])
+    print("QUESTION :", r.question)
+    print("GENERATED:", r.generated, "   <-- UNANSWERABLE FLAG" if r.unanswerable_flag else "")
+    print(f"JUDGE    : faithfulness={r.faithfulness:.2f} | answer relevance="
+          f"{'n/a (abstained)' if r.unanswerable_flag else f'{r.answer_relevance:.3f}'}")
+
+# %% [markdown]
+# ## 10. Written analysis
+#
+# ### 10.1 Final scores
+# | Set | N | answered | **Faithfulness** | **Answer Relevance** (answered) | token-F1 vs gold |
+# |---|---|---|---|---|---|
+# | **Overall** | 317 | 220 | **0.844** | **0.711** | 0.627 |
+# | answerable (40 per domain) | 200 | 181 | 0.898 | 0.721 | 0.604 |
+# | natural *unknown* | 67 | 36 | 0.649 (only 0.458 on the 36 it answered) | 0.673 | 0.463 |
+# | adversarial unanswerable | 50 | 3 | 0.893 | 0.603 | 0.940 |
+#
+# * **The "Unanswerable" flag works.** Precision is 0.804, recall 0.667 and F1 **0.729**, against **0.312** for Pipeline A's null head. The model abstained on 47 of 50
+#   adversarial questions and on 31 of 67 natural ones. It wrongly abstained on only 9.5 % of answerable questions.
+# * **Retrieval drives the false abstentions.** Context recall, the share of gold rationales at least half covered by the top 3 chunks, is 0.847. When the rationale *was*
+#   retrieved, the model said "Unanswerable" 4.7 % of the time. When it was *not* retrieved, that rose to **35.5 %**. Most false abstentions are therefore
+#   *correct* behaviour given the context the model saw. Improving the retriever, not the generator, is the lever.
+# * **Pipeline B against Pipeline A on the same 267 questions:** F1 0.568 vs 0.403. B wins on every answer type: *yes/no* 0.789 vs 0.000, *unknown* 0.463 vs 0.313, *span*
+#   0.560 vs 0.534. The generator can synthesise "No", paraphrase abstractive answers, and use the dialogue history that hurt the extractive reader.
+# * **Faithfulness catches hallucination where it matters.** On the 36 natural-unknown questions the model *did* answer, faithfulness falls to **0.458**:
+#   half of those claims are not supported by the context. On answerable questions it is 0.898. Abstentions score 0.887, meaning the judge agrees that the
+#   context lacked the answer in about 89 % of them.
+#
+# ### 10.2 Do the metrics penalise the failures they should? (stress test, 25 items × 5 variants)
+# | Variant | Faithfulness | AR_sim | AR_judge | penalty | **AR** | Verdict |
+# |---|---|---|---|---|---|---|
+# | original | 0.94 | 0.489 | 0.92 | 0.00 | **0.704** | reference |
+# | off-topic (fluent, grounded, misses the question) | 0.14 | 0.419 | 0.10 | 0.02 | **0.250** | ✔ AR drops in 92 % of items |
+# | circular (restates the question) | 0.30 | **0.757** | 0.03 | 0.14 | **0.334** | ✔ composite drops; ✘ AR_sim alone is *fooled* |
+# | redundant (correct, padded with repetition) | 0.94 | 0.408 | 0.54 | 0.16 | **0.400** | ✔ AR drops in 100 % of items, faithfulness unchanged |
+# | hallucinated (answer from another story) | **0.02** | 0.420 | 0.09 | 0.00 | 0.255 | ✔ faithfulness collapses |
+#
+# **Findings:**
+# 1. **Reverse-question similarity (the RAGAS answer-relevancy method) can be gamed by circular answers.** An answer that restates the question makes the judge
+#    regenerate the question almost verbatim, so AR_sim *rises* to 0.757, above the correct answer's 0.489. This is the circular phrasing the task asks us to penalise, and
+#    the embedding metric alone rewards it. The rubric judge (0.03) and the deterministic penalty pull the composite down to 0.334. **An embedding-only
+#    relevance metric should never be used without a judge or non-commitment check.**
+# 2. **Redundancy is penalised by the right dimension.** Padding leaves faithfulness unchanged (0.94; the padded content is still grounded) and cuts AR from 0.704 to
+#    0.400. Both the rubric (0.92 → 0.54) and the penalty contribute, so the two dimensions are orthogonal here, as designed.
+# 3. **The faithfulness judge depends on the question.** Off-topic answers are grounded strings, yet faithfulness drops to 0.14. The judge makes short answers
+#    self-contained *with the question*, so "*During the Tang dynasty*" becomes "*the word means: during the Tang dynasty*", which is unsupported. Without the question,
+#    a short answer cannot be checked at all; with it, some relevance leaks into faithfulness. We accept this trade-off for CoQA's short answers, but it means
+#    faithfulness should be read as "*is this answer to this question supported?*".
+#
+# ### 10.3 Correlation with human judgement, and why it is weak
+# Against the human-written CoQA gold answers (token-F1 as a correctness proxy, 181 answered questions), Spearman ρ is **0.137** for faithfulness, 0.090 for
+# AR_judge, **−0.240 for AR_sim** and −0.172 for the composite AR. The metrics barely track human correctness. This is expected, and it is the most important lesson here:
+# 1. **They measure different things.** Faithfulness asks "*is it supported by what was retrieved?*" and relevance asks "*does it address the question?*".
+#    Neither asks "*is it the right answer?*". §9.1 lists answers that are fully faithful and relevant but wrong. For example, "*Mostafa Ahmadi Roshan*" against gold
+#    "*Reza Qashqaei*": both names are in the retrieved chunk, and the model resolved "*his*" to the wrong person. Two adversarial answers scored faithfulness 1.0 while
+#    answering a question about a different story. **Grounded is not the same as correct.**
+# 2. **AR_sim has a length bias.** Correct CoQA answers are minimal ("*No*", "*Bob's wife*"). A minimal answer under-determines the question, so the reverse
+#    questions drift and similarity falls. Longer, wrong answers yield more specific reverse questions. Hence the *negative* correlation.
+# 3. **Ceiling effects.** 70 % of answers are correct and faithfulness is 1.0 for most of them. Heavy ties limit any rank correlation.
+# 4. **The human proxy is noisy too.** Token-F1 gives "*Buy Miriam*" against "*win Miriam*" only 0.5 and scores correct paraphrases as 0.
+#
+# **Judge failure modes** (§9.1–9.2). Of the correct yes/no answers scored 0, only one is a true **polarity** error. A polarity-aware prompt did **not** help (mean
+# 0.818 → 0.788, correct answers scored 0: 5 → 6), so the hypothesis was rejected. The traces show the judge applies **strict entailment** where human annotators
+# used **pragmatic inference**: "*has photos of models on her walls*" → "*looks at photographs often*" is NOT_SUPPORTED for the judge but "yes" for humans. It also discounts
+# facts stated inside a character's thoughts ("*he wondered why she had killed Popoff*"). Other cases are explained by **truncated retrieved context** or an
+# **ambiguous gold label** ("*his*" against "*their*" orientation). We reduced self-preference bias by using a different judge model, and positional variance by using temperature 0.
+# Verbosity leniency remains: the rubric still gives padded answers 0.54, which is why the deterministic penalty is needed.
+#
+# **Recommendation.** Report three numbers for a RAG system: faithfulness, answer relevance, *and* a reference-based correctness score. Calibrate the judge on a
+# small human-labelled sample before trusting it; `human_annotation_sheet.csv` is provided for exactly this. Keep a rubric or non-commitment check next to any
+# embedding-based relevance score.
+
+
+# %%
+keep = ["uid", "split", "source", "story_id", "turn", "question", "answer", "context", "generated", "unanswerable_flag",
+        "f1", "rationale_cov", "faithfulness", "AR_sim", "AR_judge", "penalty", "answer_relevance"]
+eval_df[keep].to_csv(OUT / "pipelineB_results.csv", index=False)
+stress_df[["uid", "variant", "question", "generated", "faithfulness", "AR_sim", "AR_judge", "penalty", "answer_relevance"]].to_csv(OUT / "metric_stress_test.csv", index=False)
+with open(OUT / "judge_traces.jsonl", "w", encoding="utf-8") as f:
+    for r in pd.concat([eval_df, stress_df]).itertuples():
+        f.write(json.dumps(dict(uid=str(r.uid), question=r.question, answer=r.generated, faithfulness_judge=r.faith_judge,
+                                reverse_questions=r.revq, relevance_rubric=r.rubric), ensure_ascii=False, default=str) + "\n")
+for p in sorted(OUT.iterdir()): print("  ", p.name)
