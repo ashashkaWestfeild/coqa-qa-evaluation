@@ -125,7 +125,33 @@ def make_adversarial(df, n, seed):
     return pd.DataFrame(rows)
 
 adv_df = make_adversarial(val_df, N_ADVERSARIAL, SEED)
+adv_df["refs"] = [["unknown"]] * len(adv_df)
 adv_df[["source", "question", "answer"]].head(5)
+
+# %% [markdown]
+# ### 1.2 Three more human answers per question (official CoQA development file)
+# The Hugging Face copy keeps one gold answer per question. The official CoQA development file has **three more independent human
+# answers** per question, which the official CoQA scorer uses. We load them for multi-reference evaluation (§6.2). The file lines up one-to-one with the
+# Hugging Face split: the same 500 stories, questions and turn ids, which the assertion below checks.
+
+# %%
+import urllib.request
+COQA_DEV_URL = "https://downloads.cs.stanford.edu/nlp/data/coqa/coqa-dev-v1.0.json"
+COQA_DEV = Path.home() / ".cache" / "coqa_official" / "coqa-dev-v1.0.json"
+if not COQA_DEV.exists():
+    COQA_DEV.parent.mkdir(parents=True, exist_ok=True)
+    urllib.request.urlretrieve(COQA_DEV_URL, COQA_DEV)
+official = json.load(open(COQA_DEV, encoding="utf-8"))["data"]
+assert [o["story"] for o in official] == list(coqa["validation"]["story"]), "official dev file does not align with the HF split"
+extra = {(sid, t + 1): [o["additional_answers"][k][t]["input_text"] for k in sorted(o["additional_answers"])]
+         for sid, o in enumerate(official) for t in range(len(o["questions"]))}
+val_df["refs"] = [[a] + extra[(s_, t)] for a, s_, t in zip(val_df.answer, val_df.story_id, val_df.turn)]
+unk_refs = val_df[val_df.atype == "unknown"].refs
+contested = unk_refs.map(lambda r: any(answer_type(x) != "unknown" for x in r[1:])).sum()
+print(f"Loaded 4 human answers for all {len(val_df)} questions.")
+print(f"Of the {len(unk_refs)} questions labelled 'unknown', {contested} ({contested/len(unk_refs):.0%}) have at least one other "
+      f"annotator who DID give an answer: the unanswerable label is often contested.")
+val_df[["question", "refs"]].head(4)
 
 # %% [markdown]
 # ## 2. The extractive model and the Top-K span decoder
@@ -215,7 +241,7 @@ for cand in rank_with_null_bias(c[1])[:5]:
 #
 # **Relevance judgement.** Gold CoQA answers are free-form, so an exact string match is too strict. A candidate $c$ is **relevant**
 # to gold answer $g$ when $\text{F1}_{tok}(c,g) \ge 0.5$, using the official CoQA token-F1 after normalisation. When the gold answer is `unknown`,
-# only the `<NO ANSWER>` candidate is relevant. Section 6 tests how sensitive the results are to this threshold.
+# only the `<NO ANSWER>` candidate is relevant. §7.1 tests how sensitive the results are to this threshold, and §6.2 repeats the evaluation against all four human answers.
 #
 # Let $Q$ be the evaluated questions, $\text{rel}_q(k)\in\{0,1\}$ the relevance of the candidate at rank $k$, and $R_q$ the gold answer set.
 #
@@ -462,6 +488,102 @@ ax.set(xlabel="α (null-score multiplier)", title="No-answer flag trade-off on v
 plt.tight_layout(); plt.savefig(OUT / "no_answer_flag_tradeoff.png", dpi=150); plt.show()
 
 # %% [markdown]
+# ### 6.2 Multi-reference evaluation against four human answers
+# A candidate is now relevant if it matches **any** of the four human answers (token-F1 ≥ 0.5). The no-answer candidate is relevant if any annotator said
+# `unknown`. The official CoQA **leave-one-out F1** is also reported for the top-1 answer: for each of the four references, take the best F1
+# against the *other three*, then average. The same protocol applied to each human answer against the others gives the **human agreement ceiling**.
+
+# %%
+def relevance_vector_multi(cands, refs, threshold=F1_REL_THRESHOLD):
+    rel = np.zeros(len(cands), dtype=int)
+    for g in refs:
+        rel |= np.array(relevance_vector(cands, g, threshold), dtype=int)
+    return rel.tolist()
+
+def coqa_loo_f1(pred, refs):
+    """Official CoQA protocol: average over references of the best F1 against the remaining references."""
+    if len(refs) == 1:
+        return token_f1(pred, refs[0])
+    return float(np.mean([max(token_f1(pred, refs[j]) for j in range(len(refs)) if j != i) for i in range(len(refs))]))
+
+rank_df["rels_multi"] = [relevance_vector_multi(c, r) for c, r in zip(rank_df.candidates, rank_df.refs)]
+multi = pd.DataFrame({"single gold answer (HF copy)": mean_metrics(rank_df.rels.tolist()),
+                      "any of 4 human answers (official)": mean_metrics(rank_df.rels_multi.tolist())}).T
+multi["N"] = multi["N"].astype(int)
+display(multi.round(4))
+
+span_nat = all_df[(all_df.split == "natural") & (all_df.atype == "span")]
+sys_loo = np.mean([coqa_loo_f1(p, r) for p, r in zip(span_nat.pred, span_nat.refs)])
+hum_loo = np.mean([np.mean([max(token_f1(r[i], r[j]) for j in range(4) if j != i) for i in range(4)]) for r in span_nat.refs])
+print(f"Span questions (N={len(span_nat)}): Pipeline A top-1 F1 = {span_nat.f1.mean():.3f} (single reference) | "
+      f"{sys_loo:.3f} (official 4-reference protocol) | human agreement ceiling = {hum_loo:.3f}")
+
+# %% [markdown]
+# ### 6.3 Yes/no questions: evidence-level ranking
+# A span extractor cannot output "yes"/"no", so §6 left the 1,619 yes/no questions out of the rank metrics. CoQA also marks the **rationale**, the
+# passage evidence each human answer was based on. We can therefore still ask whether Pipeline A *finds the evidence* for a yes/no question: a candidate is
+# **evidence-relevant** if at least half of its characters fall inside the gold rationale. The same criterion applied to span questions shows that it
+# is comparable to the answer-level one. The last row combines answer-level relevance (span/unknown) and evidence-level relevance (yes/no), so **every
+# validation question** is covered.
+
+# %%
+def evidence_relevance(cands, r_start, r_end):
+    out = []
+    for c in cands:
+        if c["is_null"] or r_start < 0:
+            out.append(0); continue
+        overlap = max(0, min(c["char_end"], r_end) - max(c["char_start"], r_start))
+        out.append(int(overlap / max(c["char_end"] - c["char_start"], 1) >= 0.5))
+    return out
+
+nat_all = all_df[all_df.split == "natural"].copy()
+nat_all["rels_ev"] = [evidence_relevance(c, s_, e_) for c, s_, e_ in zip(nat_all.candidates, nat_all.rationale_start, nat_all.rationale_end)]
+nat_all["rels_combined"] = [ev if t == "yes/no" else r for t, ev, r in zip(nat_all.atype, nat_all.rels_ev, nat_all.rels)]
+ev_tbl = pd.DataFrame({
+    "yes/no – evidence-level": mean_metrics(nat_all[nat_all.atype == "yes/no"].rels_ev.tolist()),
+    "span – evidence-level (for comparison)": mean_metrics(nat_all[nat_all.atype == "span"].rels_ev.tolist()),
+    "span – answer-level (§6)": mean_metrics(nat_all[nat_all.atype == "span"].rels.tolist()),
+    "ALL 7,983 natural questions (answer-level; evidence-level for yes/no)": mean_metrics(nat_all.rels_combined.tolist())}).T
+ev_tbl["N"] = ev_tbl["N"].astype(int)
+display(ev_tbl.round(4))
+
+# %% [markdown]
+# ### 6.4 Statistical uncertainty: story-clustered bootstrap 95 % confidence intervals
+# Questions in the same story are not independent: they share a passage and a conversation. We therefore resample **whole stories** with
+# replacement (2,000 resamples) and report the 2.5–97.5 percentile interval. Each adversarial question is its own cluster. The calibration gain is
+# tested with a **paired** bootstrap on the per-question difference between the calibrated and uncalibrated rankings.
+
+# %%
+def cluster_bootstrap(values, clusters, weights=None, B=2000, seed=SEED):
+    """Percentile CI of weighted means of each column of `values`, resampling whole clusters."""
+    values = np.asarray(values, float); values = values[:, None] if values.ndim == 1 else values
+    weights = np.ones_like(values) if weights is None else np.asarray(weights, float).reshape(values.shape)
+    _, inv = np.unique(np.asarray(clusters).astype(str), return_inverse=True)
+    k = inv.max() + 1
+    S = np.zeros((k, values.shape[1])); W = np.zeros_like(S)
+    np.add.at(S, inv, values * weights); np.add.at(W, inv, weights)
+    draws = np.random.default_rng(seed).integers(0, k, (B, k))
+    est = S[draws].sum(1) / W[draws].sum(1)
+    return np.percentile(est, 2.5, axis=0), np.percentile(est, 97.5, axis=0)
+
+rank_df["cluster"] = np.where(rank_df.split == "natural", "s" + rank_df.story_id.astype(str), "adv" + rank_df.index.astype(str))
+per_q = np.column_stack([[recall_at_k(r, k) for r in rank_df.rels] for k in (1, 3, 5, 10)] +
+                        [rank_df.rels.map(reciprocal_rank).values, rank_df.rels.map(average_precision).values])
+lo, hi = cluster_bootstrap(per_q, rank_df.cluster)
+ci = pd.DataFrame({"estimate": per_q.mean(0), "95% CI low": lo, "95% CI high": hi},
+                  index=["Recall@1", "Recall@3", "Recall@5", "Recall@10", "MRR", "MAP"])
+ci["± (half-width)"] = (ci["95% CI high"] - ci["95% CI low"]) / 2
+display(ci.round(4))
+
+raw_rels = [relevance_vector(c, g) for c, g in zip(rank_df.candidates_raw, rank_df.answer)]
+diff = np.column_stack([[recall_at_k(a, 1) - recall_at_k(b, 1) for a, b in zip(rank_df.rels, raw_rels)],
+                        [reciprocal_rank(a) - reciprocal_rank(b) for a, b in zip(rank_df.rels, raw_rels)]])
+dlo, dhi = cluster_bootstrap(diff, rank_df.cluster)
+for name, d, l, h in zip(["Recall@1", "MRR"], diff.mean(0), dlo, dhi):
+    print(f"Calibration gain in {name}: {d:+.4f}  (95% CI {l:+.4f} to {h:+.4f})")
+ci.round(4).to_csv(OUT / "rank_metrics_bootstrap_ci.csv")
+
+# %% [markdown]
 # ## 7. Visualisation: Recall@K for K = 1…10
 
 # %%
@@ -689,6 +811,16 @@ for q, c in zip(CUSTOM_QS, cust):
 #   The answerable-question abstention rate fell from 28 % to 11 %.
 # * **Classic QA scores.** On span questions, top-1 EM is 0.390 and F1 is 0.527. The 1,619 *yes/no* questions (20 % of CoQA) score F1 ≈ 0: a span
 #   extractor cannot produce "yes"/"no". This is a structural limit of Pipeline A that Pipeline B does not have.
+# * **Four human references (§6.2).** Scoring against all four CoQA annotators raises every metric by 7–8 pp: Recall@1 goes from 0.560 to 0.639 and
+#   MRR from 0.631 to 0.705. Part of the apparent error was a single, strict reference. Under the official 4-reference protocol, top-1 F1 on span
+#   questions is 0.608, against a human agreement ceiling of 0.884.
+# * **Yes/no questions at evidence level (§6.3).** Pipeline A ranks the gold rationale first for 50.8 % of yes/no questions (MRR 0.587), close to its
+#   evidence-level score on span questions (0.588). It finds the evidence; it just cannot say "yes" or "no". Across all 7,983 validation questions
+#   the combined Recall@1 is 0.545 and MRR 0.619.
+# * **The low natural-unknown scores partly reflect the labels.** For 81 % of the 67 questions labelled `unknown`, at least one of the other three
+#   annotators *did* give an answer (§1.2), so many of these "unanswerable" questions are contested.
+# * **Uncertainty (§6.4).** Story-clustered bootstrap 95 % confidence intervals are about ±1.5 pp: Recall@1 0.545–0.575, MRR 0.618–0.644, MAP 0.530–0.552.
+#   The calibration gain is significant: +5.0 pp Recall@1 (95 % CI +4.4 to +5.7) and +2.5 pp MRR (95 % CI +2.1 to +2.8).
 # * **Metric bias, relevance threshold.** The relevance threshold moves the absolute numbers a lot: Recall@1 is 0.597 at F1 ≥ 0.3 and 0.402 at exact match.
 #   The *shape* of the curve barely changes, though: Recall@3/Recall@10 is 0.89 at F1 ≥ 0.5 and 0.85 at EM. Conclusions about K hold, but scores from different papers are
 #   comparable only under the same matching rule. **MAP < MRR** because AP averages precision over *every* relevant near-duplicate

@@ -529,7 +529,7 @@ for v in ["off_topic", "circular", "redundant", "hallucinated"]:
 # ## 9. How well do the metrics agree with human judgement?
 # The CoQA gold answers were written by human annotators, so **token-F1 against the gold answer** serves as a proxy for human correctness.
 # We report Spearman ρ and Kendall τ, implemented from scratch over ranks, between each automatic metric and this proxy.
-# `human_annotation_sheet.csv` is also exported so group members can rate 40 answers by hand. If the filled sheet is present,
+# `human_annotation_sheet.xlsx` is also exported so group members can rate 40 answers by hand. If the filled workbook is present,
 # the same correlations are computed against the real human ratings.
 
 # %%
@@ -559,17 +559,58 @@ corr = pd.DataFrame(corr).round(3)
 display(corr)
 print(f"N = {len(ans_items)} answered answerable questions; {int(ans_items.correct.sum())} judged correct by gold F1 >= 0.5")
 
-sheet = eval_df.sample(min(40, len(eval_df)), random_state=SEED)[["uid", "split", "context", "question", "generated", "answer"]].copy()
-sheet["human_faithful_0_1"] = ""; sheet["human_relevance_1_5"] = ""
-sheet_path = OUT / "human_annotation_sheet.csv"
-filled = OUT / "human_annotation_sheet_FILLED.csv"
-if not sheet_path.exists(): sheet.to_csv(sheet_path, index=False)
+# ---- Human annotation sheet (Excel). Raters see question, history, retrieved context and the answer, but NOT the gold answer
+# ---- or any metric score, so their ratings stay independent of both.
+from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.worksheet.datavalidation import DataValidation
+
+sheet = eval_df.sample(min(40, len(eval_df)), random_state=SEED)
+xlsx_path, filled = OUT / "human_annotation_sheet.xlsx", OUT / "human_annotation_sheet_FILLED.xlsx"
+if not xlsx_path.exists():
+    wb = Workbook(); ins = wb.active; ins.title = "Instructions"
+    for line in ["Rate each system answer. Do not look up the gold answer: judge only what is shown.",
+                 "",
+                 "faithful (0/1): 1 if EVERYTHING the answer states is supported by the RETRIEVED CONTEXT; 0 if anything is missing from or",
+                 "contradicts the context. An answer of 'Unanswerable' is faithful (1) if the context really does not contain the answer.",
+                 "",
+                 "relevance (1-5): how directly the answer addresses the QUESTION (ignore whether it is true):",
+                 "5 = directly and concisely answers exactly what was asked", "4 = answers it, with minor extra or missing detail",
+                 "3 = partially addresses it, or padded/repetitive", "2 = mostly misses the core question, or circular",
+                 "1 = does not address the question (off-topic, evasive, restates the question). Leave blank for 'Unanswerable'.",
+                 "",
+                 "Several raters: each fills their own copy (put your name in the 'rater' column), then combine rows into one file.",
+                 "Save the filled workbook as human_annotation_sheet_FILLED.xlsx in this folder and re-run the notebook."]:
+        ins.append([line])
+    ins.column_dimensions["A"].width = 130
+    ws = wb.create_sheet("Ratings")
+    head = ["uid", "conversation so far", "question", "system answer", "retrieved context", "rater", "faithful (0/1)", "relevance (1-5)", "notes"]
+    ws.append(head)
+    for r in sheet.itertuples():
+        hist = "\n".join(f"Q: {q}\nA: {a}" for q, a in r.history[-HISTORY_TURNS:]) or "(none)"
+        ws.append([r.uid, hist, r.question, r.generated, r.context, "", None, None, ""])
+    for col, w in zip("ABCDEFGHI", [6, 34, 32, 30, 90, 12, 12, 13, 25]):
+        ws.column_dimensions[col].width = w
+    for row in ws.iter_rows(min_row=2):
+        for c in row: c.alignment = Alignment(wrap_text=True, vertical="top")
+    for c in ws[1]:
+        c.font = Font(bold=True); c.fill = PatternFill("solid", fgColor="DDEBF7")
+    fv = DataValidation(type="list", formula1='"0,1"', allow_blank=True); rv = DataValidation(type="list", formula1='"1,2,3,4,5"', allow_blank=True)
+    ws.add_data_validation(fv); ws.add_data_validation(rv)
+    fv.add(f"G2:G{len(sheet) + 1}"); rv.add(f"H2:H{len(sheet) + 1}")
+    ws.freeze_panes = "B2"
+    wb.save(xlsx_path)
+
 if filled.exists():
-    h = pd.read_csv(filled).merge(eval_df[["uid", "faithfulness", "answer_relevance"]], on="uid").dropna()
-    print("Human-vs-metric Spearman: faithfulness", round(spearman(h.human_faithful_0_1, h.faithfulness), 3),
-          "| relevance", round(spearman(h.human_relevance_1_5, h.answer_relevance), 3))
+    h = pd.read_excel(filled, sheet_name="Ratings").rename(columns={"faithful (0/1)": "hf", "relevance (1-5)": "hr"})
+    h = h.merge(eval_df[["uid", "faithfulness", "answer_relevance", "unanswerable_flag"]], on="uid")
+    hf, hr = h.dropna(subset=["hf"]), h.dropna(subset=["hr"])
+    print(f"Human ratings found: {len(hf)} faithfulness, {len(hr)} relevance ratings from {h.rater.nunique()} rater(s)")
+    print(f"  Spearman(human faithful, judge faithfulness) = {spearman(hf.hf, hf.faithfulness):.3f} | "
+          f"agreement on faithful vs not = {((hf.hf == 1) == (hf.faithfulness >= 0.5)).mean():.1%}")
+    print(f"  Spearman(human relevance, AR) = {spearman(hr.hr, hr.answer_relevance):.3f}")
 else:
-    print("Human annotation sheet exported to", sheet_path, "(fill it and save as *_FILLED.csv to enable this check)")
+    print(f"Human annotation workbook ready: {xlsx_path} ({len(sheet)} answers). Fill it and save as {filled.name} to enable this check.")
 
 # %% [markdown]
 # ### 9.1 Disagreement cases: where the metrics and the human reference diverge
@@ -633,7 +674,98 @@ else:
     print("Run PartA_Extractive_QA.ipynb first to enable this comparison.")
 
 # %% [markdown]
-# ## 9.4 Custom test cases (hand-written passage, not from CoQA)
+# ### 9.4 A stronger human reference: four annotators per question
+# The official CoQA development file has **three more independent human answers** per question; the Hugging Face copy keeps only one. With four
+# references we can (i) score answers with the **official CoQA leave-one-out F1**, (ii) measure the **human agreement ceiling**, (iii) re-check the
+# correlations of §9 against this stronger reference, and (iv) see whether the "unknown" labels themselves are agreed on.
+
+# %%
+import urllib.request
+COQA_DEV = Path.home() / ".cache" / "coqa_official" / "coqa-dev-v1.0.json"
+if not COQA_DEV.exists():
+    COQA_DEV.parent.mkdir(parents=True, exist_ok=True)
+    urllib.request.urlretrieve("https://downloads.cs.stanford.edu/nlp/data/coqa/coqa-dev-v1.0.json", COQA_DEV)
+official = json.load(open(COQA_DEV, encoding="utf-8"))["data"]
+assert [o["story"] for o in official] == list(load_dataset("stanfordnlp/coqa", split="validation")["story"])
+extra = {(sid, t + 1): [o["additional_answers"][k][t]["input_text"] for k in sorted(o["additional_answers"])]
+         for sid, o in enumerate(official) for t in range(len(o["questions"]))}
+eval_df["refs"] = [["unknown"] if sp == "adversarial" else [a] + extra[(s_, t)]
+                   for sp, a, s_, t in zip(eval_df.split, eval_df.answer, eval_df.story_id, eval_df.turn)]
+
+def coqa_loo_f1(pred, refs):
+    if len(refs) == 1: return token_f1(pred, refs[0])
+    return float(np.mean([max(token_f1(pred, refs[j]) for j in range(len(refs)) if j != i) for i in range(len(refs))]))
+
+eval_df["f1_multi"] = [coqa_loo_f1(p, r) for p, r in zip(eval_df.pred, eval_df.refs)]
+nat = eval_df[eval_df.split != "adversarial"]
+human = np.mean([np.mean([max(token_f1(r[i], r[j]) for j in range(4) if j != i) for i in range(4)]) for r in nat.refs])
+print(f"Natural questions (N={len(nat)}): Pipeline B F1 = {nat.f1.mean():.3f} (single reference) | "
+      f"{nat.f1_multi.mean():.3f} (official 4-reference protocol) | human agreement ceiling = {human:.3f}")
+
+ans_items = eval_df[(eval_df.split == "answerable") & eval_df.answered].copy()
+rows = []
+for m in ["faithfulness", "AR_sim", "AR_judge", "answer_relevance"]:
+    rows.append(dict(metric=m, spearman_vs_single_ref=spearman(ans_items[m], ans_items.f1),
+                     spearman_vs_4_refs=spearman(ans_items[m], ans_items.f1_multi),
+                     kendall_vs_4_refs=kendall_tau_b(ans_items[m], ans_items.f1_multi)))
+display(pd.DataFrame(rows).round(3))
+
+unk = eval_df[eval_df.split == "natural-unknown"].copy()
+unk["others_answering"] = unk.refs.map(lambda r: sum(answer_type(x) != "unknown" for x in r[1:]))
+unk["label"] = np.where(unk.others_answering == 0, "unanimous: all 4 say unknown", "contested: ≥1 other annotator answered")
+unk["matches_another_human"] = [(not f) and max([token_f1(g, x) for x in r[1:] if answer_type(x) != "unknown"] or [0]) >= 0.5
+                                for g, r, f in zip(unk.generated, unk.refs, unk.unanswerable_flag)]
+tab = unk.groupby("label").agg(N=("uid", "size"), system_abstained=("unanswerable_flag", "mean"),
+                               answered_and_matches_another_human=("matches_another_human", "sum"))
+display(tab.round(3))
+print(f"Of the {int((~unk.unanswerable_flag).sum())} natural-unknown questions the system answered, "
+      f"{int(unk.matches_another_human.sum())} answers agree (F1 ≥ 0.5) with an answer another human annotator gave.")
+
+# %% [markdown]
+# ### 9.5 Statistical uncertainty: story-clustered bootstrap 95 % confidence intervals
+# 317 questions is a sample, so every headline number gets a 95 % interval. Whole stories are resampled with replacement (2,000 resamples)
+# because questions from one story are correlated, and each adversarial question is its own cluster. Ratio metrics (precision, recall, scores on
+# answered questions only) are re-computed inside each resample. The Pipeline A vs B gap uses a **paired** bootstrap on the same questions.
+
+# %%
+def cluster_bootstrap(values, clusters, weights=None, B=2000, seed=SEED):
+    values = np.asarray(values, float); values = values[:, None] if values.ndim == 1 else values
+    weights = np.ones_like(values) if weights is None else np.asarray(weights, float).reshape(values.shape)
+    _, inv = np.unique(np.asarray(clusters).astype(str), return_inverse=True)
+    k = inv.max() + 1
+    S = np.zeros((k, values.shape[1])); W = np.zeros_like(S)
+    np.add.at(S, inv, values * weights); np.add.at(W, inv, weights)
+    draws = np.random.default_rng(seed).integers(0, k, (B, k))
+    return S[draws].sum(1) / W[draws].sum(1)          # (B, m) bootstrap estimates
+
+eval_df["cluster"] = np.where(eval_df.split == "adversarial", "adv" + eval_df.uid.astype(str), "s" + eval_df.story_id.astype(str))
+ans_mask = eval_df.answered.values.astype(float)
+y_t = (eval_df.atype == "unknown").values.astype(float); y_p = eval_df.unanswerable_flag.values.astype(float)
+cols = {"Faithfulness (all 317)": (eval_df.faithfulness.values, np.ones(len(eval_df))),
+        "Answer Relevance (answered)": (np.nan_to_num(eval_df.answer_relevance.values), ans_mask),
+        "token-F1 vs gold": (eval_df.f1.values, np.ones(len(eval_df))),
+        "Unanswerable precision": (y_t, y_p), "Unanswerable recall": (y_p, y_t)}
+est = cluster_bootstrap(np.column_stack([v for v, _ in cols.values()]), eval_df.cluster,
+                        np.column_stack([w for _, w in cols.values()]))
+point = [np.sum(v * w) / np.sum(w) for v, w in cols.values()]
+ci = pd.DataFrame({"estimate": point, "95% CI low": np.percentile(est, 2.5, 0), "95% CI high": np.percentile(est, 97.5, 0)}, index=list(cols))
+f1_boot = 2 * est[:, 3] * est[:, 4] / (est[:, 3] + est[:, 4])
+ci.loc["Unanswerable F1"] = [2 * point[3] * point[4] / (point[3] + point[4]), np.percentile(f1_boot, 2.5), np.percentile(f1_boot, 97.5)]
+ci["± (half-width)"] = (ci["95% CI high"] - ci["95% CI low"]) / 2
+display(ci.round(3))
+ci.round(4).to_csv(OUT / "pipelineB_bootstrap_ci.csv")
+
+if pa_path.exists():
+    shared = eval_df[eval_df.split != "adversarial"].copy()
+    shared["predA"] = [pa.get((s_, t)) for s_, t in zip(shared.story_id, shared.turn)]
+    shared = shared[shared.predA.notna()]
+    d = np.array([token_f1(b, g) - token_f1(a, g) for a, b, g in zip(shared.predA, shared.pred, shared.answer)])
+    dest = cluster_bootstrap(d, shared.cluster)[:, 0]
+    print(f"Pipeline B − Pipeline A token-F1 on {len(shared)} shared questions: {d.mean():+.3f} "
+          f"(95% CI {np.percentile(dest, 2.5):+.3f} to {np.percentile(dest, 97.5):+.3f})")
+
+# %% [markdown]
+# ## 9.6 Custom test cases (hand-written passage, not from CoQA)
 # This is a live conversation. Each question sees the system's own previous answers as history. The passage matches the one in Part A, so the two pipelines can be compared directly.
 
 # %%
@@ -682,6 +814,13 @@ for r in custom_df.itertuples():
 #   *correct* behaviour given the context the model saw. Improving the retriever, not the generator, is the lever.
 # * **Pipeline B against Pipeline A on the same 267 questions:** F1 0.568 vs 0.403. B wins on every answer type: *yes/no* 0.789 vs 0.000, *unknown* 0.463 vs 0.313, *span*
 #   0.560 vs 0.534. The generator can synthesise "No", paraphrase abstractive answers, and use the dialogue history that hurt the extractive reader.
+# * **Most "missed" unanswerables are contested labels (§9.4).** For 54 of the 67 natural-unknown questions, at least one of the other three annotators
+#   *did* give an answer. When all four agree the question is unanswerable, the system abstains on 11 of 13 (85 %). And 21 of the 36 natural-unknown
+#   questions it answered match an answer another human gave. The recall of 0.667 therefore understates how well the flag really works.
+# * **Against all four human answers** (official CoQA protocol, §9.4), Pipeline B scores 0.703 F1 on the 267 natural questions, against a human
+#   agreement ceiling of 0.848.
+# * **Uncertainty (§9.5).** Story-clustered bootstrap 95 % confidence intervals: Faithfulness 0.844 (0.803–0.885), Answer Relevance 0.711 (0.690–0.731),
+#   Unanswerable F1 0.729 (0.660–0.791). Pipeline B's advantage over Pipeline A is +0.166 F1 (95 % CI +0.098 to +0.232), clearly significant.
 # * **Faithfulness catches hallucination where it matters.** On the 36 natural-unknown questions the model *did* answer, faithfulness falls to **0.458**:
 #   half of those claims are not supported by the context. On answerable questions it is 0.898. Abstentions score 0.887, meaning the judge agrees that the
 #   context lacked the answer in about 89 % of them.
@@ -718,6 +857,8 @@ for r in custom_df.itertuples():
 #    questions drift and similarity falls. Longer, wrong answers yield more specific reverse questions. Hence the *negative* correlation.
 # 3. **Ceiling effects.** 70 % of answers are correct and faithfulness is 1.0 for most of them. Heavy ties limit any rank correlation.
 # 4. **The human proxy is noisy too.** Token-F1 gives "*Buy Miriam*" against "*win Miriam*" only 0.5 and scores correct paraphrases as 0.
+#    We tested whether this noise explains the weak correlation (§9.4). Against all four human answers the correlations barely move: faithfulness ρ goes from 0.137
+#    to 0.127, and AR from −0.172 to −0.173. The weak correlation is therefore **not** an artefact of a single noisy reference. It reflects what the metrics measure.
 #
 # **Judge failure modes** (§9.1–9.2). Of the correct yes/no answers scored 0, only one is a true **polarity** error. A polarity-aware prompt did **not** help (mean
 # 0.818 → 0.788, correct answers scored 0: 5 → 6), so the hypothesis was rejected. The traces show the judge applies **strict entailment** where human annotators
@@ -727,7 +868,7 @@ for r in custom_df.itertuples():
 # Verbosity leniency remains: the rubric still gives padded answers 0.54, which is why the deterministic penalty is needed.
 #
 # **Recommendation.** Report three numbers for a RAG system: faithfulness, answer relevance, *and* a reference-based correctness score. Calibrate the judge on a
-# small human-labelled sample before trusting it; `human_annotation_sheet.csv` is provided for exactly this. Keep a rubric or non-commitment check next to any
+# small human-labelled sample before trusting it; `human_annotation_sheet.xlsx` is provided for exactly this. Keep a rubric or non-commitment check next to any
 # embedding-based relevance score.
 
 

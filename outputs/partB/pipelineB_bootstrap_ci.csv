@@ -1,0 +1,7 @@
+,estimate,95% CI low,95% CI high,± (half-width)
+Faithfulness (all 317),0.8444,0.8025,0.885,0.0412
+Answer Relevance (answered),0.7113,0.6903,0.7305,0.0201
+token-F1 vs gold,0.6269,0.576,0.6765,0.0503
+Unanswerable precision,0.8041,0.7232,0.8805,0.0786
+Unanswerable recall,0.6667,0.5809,0.7426,0.0808
+Unanswerable F1,0.729,0.6598,0.7907,0.0655

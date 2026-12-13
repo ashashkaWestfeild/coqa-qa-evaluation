@@ -27,6 +27,11 @@ SHOTS = [  # (notebook, unique substring of the code cell, output file, caption)
     ("PartB_Generative_RAG_QA.ipynb", "st = stress_df.groupby(\"variant\")", "B6_metric_stress_test.png", "Pipeline B – metric stress test"),
     ("PartB_Generative_RAG_QA.ipynb", "corr = []", "B7_correlation_with_human_reference.png", "Pipeline B – correlation with human reference"),
     ("PartB_Generative_RAG_QA.ipynb", "CUSTOM_PASSAGE =", "B8_custom_test_cases.png", "Pipeline B – custom test cases (inputs and outputs)"),
+    ("PartA_Extractive_QA.ipynb", "def relevance_vector_multi", "A8_four_human_references.png", "Pipeline A – evaluation against four human answers and human ceiling"),
+    ("PartA_Extractive_QA.ipynb", "def evidence_relevance", "A9_yes_no_evidence_level.png", "Pipeline A – yes/no questions at evidence level (all 7,983 questions)"),
+    ("PartA_Extractive_QA.ipynb", "def cluster_bootstrap", "A10_bootstrap_confidence_intervals.png", "Pipeline A – story-clustered bootstrap 95% confidence intervals"),
+    ("PartB_Generative_RAG_QA.ipynb", "def coqa_loo_f1", "B9_four_annotators_contested_unknowns.png", "Pipeline B – four-annotator reference, human ceiling, contested unknowns"),
+    ("PartB_Generative_RAG_QA.ipynb", "def cluster_bootstrap", "B10_bootstrap_confidence_intervals.png", "Pipeline B – story-clustered bootstrap 95% confidence intervals"),
 ]
 
 def trim(path, pad=20):
