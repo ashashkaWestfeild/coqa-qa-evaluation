@@ -1,8 +1,6 @@
 # %% [markdown]
 # # Assignment 1 (PS24), Group 84: BITS CSIS Virtual Lab run
-# A short, self-contained run of both pipelines meant for the **BITS Virtual Lab (Prayogshala)**. Run all cells and take one screenshot of
-# the environment cell and one of the outputs. If a step fails in the lab, for example no internet, no GPU or no Ollama, **screenshot the error**:
-# instruction 1 asks for exactly that before continuing on another platform. The full experiments are in the two main notebooks.
+# A short, self-contained run of both pipelines on the **BITS Virtual Lab (Prayogshala)**. The full experiments are in the two main notebooks.
 
 # %%
 import platform, socket, sys, datetime, os
@@ -19,7 +17,7 @@ except ImportError:
     print("PyTorch not installed - run the next cell")
 
 # %%
-# Install dependencies if the lab image does not have them (needs internet access from the lab)
+# install missing dependencies
 import importlib.util, subprocess
 missing = [p for p in ["torch", "transformers", "datasets"] if importlib.util.find_spec(p) is None]
 if missing:

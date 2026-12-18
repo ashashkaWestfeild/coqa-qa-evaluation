@@ -17,7 +17,7 @@ with zipfile.ZipFile(OUT_ZIP, "w", zipfile.ZIP_DEFLATED) as z:
         if f in SKIP:
             continue
         z.write(f, f"{GROUP}/{f}")
-    slim = [l for l in open("outputs/partB/llm_cache.jsonl", encoding="utf-8") if not json.loads(l)["value"].__class__ is list]
+    slim = [l for l in open("outputs/partB/llm_cache.jsonl", encoding="utf-8") if not isinstance(json.loads(l)["value"], list)]
     z.writestr(f"{GROUP}/outputs/partB/llm_cache.jsonl", "".join(slim))
 print(f"wrote {OUT_ZIP.resolve()}  ({OUT_ZIP.stat().st_size/1e6:.1f} MB, {len(files)} files, {len(slim)} cached LLM calls)")
 for line in [l for l in open("README.md", encoding="utf-8") if "<name>" in l or "<id>" in l or "<add the screenshot" in l][:3]:

@@ -1,7 +1,13 @@
-,estimate,95% CI low,95% CI high,± (half-width)
-Recall@1,0.5599,0.5451,0.5753,0.0151
-Recall@3,0.685,0.6718,0.6986,0.0134
-Recall@5,0.7233,0.7108,0.7362,0.0127
-Recall@10,0.7694,0.7573,0.782,0.0124
-MRR,0.6311,0.6181,0.6444,0.0131
-MAP,0.5405,0.5298,0.5517,0.011
+,,estimate,95% CI low,95% CI high,± (half-width)
+all ranked,Recall@1,0.5599,0.5451,0.5753,0.0151
+all ranked,Recall@3,0.685,0.6718,0.6986,0.0134
+all ranked,Recall@5,0.7233,0.7108,0.7362,0.0127
+all ranked,Recall@10,0.7694,0.7573,0.782,0.0124
+all ranked,MRR,0.6311,0.6181,0.6444,0.0131
+all ranked,MAP,0.5405,0.5298,0.5517,0.011
+natural only,Recall@1,0.5548,0.5391,0.571,0.016
+natural only,Recall@3,0.6818,0.6671,0.6964,0.0147
+natural only,Recall@5,0.7203,0.7064,0.7342,0.0139
+natural only,Recall@10,0.766,0.7524,0.778,0.0128
+natural only,MRR,0.6269,0.6125,0.641,0.0142
+natural only,MAP,0.532,0.5203,0.5438,0.0117

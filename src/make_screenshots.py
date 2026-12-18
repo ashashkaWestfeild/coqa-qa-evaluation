@@ -23,7 +23,7 @@ SHOTS = [  # (notebook, unique substring of the code cell, output file, caption)
     ("PartB_Generative_RAG_QA.ipynb", "eval_df[\"pred\"] = np.where", "B2_reference_scores_unanswerable_flag.png", "Pipeline B – reference scores and Unanswerable flag"),
     ("PartB_Generative_RAG_QA.ipynb", "def faithfulness(context", "B3_faithfulness_llm_judge.png", "Pipeline B – Faithfulness via LLM-as-a-Judge (trace)"),
     ("PartB_Generative_RAG_QA.ipynb", "eval_df = answer_relevance(eval_df)", "B4_answer_relevance.png", "Pipeline B – Answer Relevance computation"),
-    ("PartB_Generative_RAG_QA.ipynb", "final = pd.concat([agg(eval_df)", "B5_final_scores.png", "Pipeline B – final Faithfulness and Answer Relevance scores"),
+    ("PartB_Generative_RAG_QA.ipynb", "final = pd.concat(", "B5_final_scores.png", "Pipeline B – final Faithfulness and Answer Relevance scores"),
     ("PartB_Generative_RAG_QA.ipynb", "st = stress_df.groupby(\"variant\")", "B6_metric_stress_test.png", "Pipeline B – metric stress test"),
     ("PartB_Generative_RAG_QA.ipynb", "corr = []", "B7_correlation_with_human_reference.png", "Pipeline B – correlation with human reference"),
     ("PartB_Generative_RAG_QA.ipynb", "CUSTOM_PASSAGE =", "B8_custom_test_cases.png", "Pipeline B – custom test cases (inputs and outputs)"),
@@ -32,6 +32,11 @@ SHOTS = [  # (notebook, unique substring of the code cell, output file, caption)
     ("PartA_Extractive_QA.ipynb", "def cluster_bootstrap", "A10_bootstrap_confidence_intervals.png", "Pipeline A – story-clustered bootstrap 95% confidence intervals"),
     ("PartB_Generative_RAG_QA.ipynb", "def coqa_loo_f1", "B9_four_annotators_contested_unknowns.png", "Pipeline B – four-annotator reference, human ceiling, contested unknowns"),
     ("PartB_Generative_RAG_QA.ipynb", "def cluster_bootstrap", "B10_bootstrap_confidence_intervals.png", "Pipeline B – story-clustered bootstrap 95% confidence intervals"),
+    ("PartA_Extractive_QA.ipynb", "AUDIT_SYSTEM =", "A11_adversarial_label_audit.png", "Pipeline A – label audit of the synthetic unanswerable questions"),
+    ("PartA_Extractive_QA.ipynb", "def diversify(", "A12_overlap_suppressed_topk.png", "Pipeline A – Recall@K with near-duplicate spans suppressed"),
+    ("PartB_Generative_RAG_QA.ipynb", "abst = eval_df[eval_df.unanswerable_flag]", "B11_abstentions_vs_full_story.png", "Pipeline B – abstentions re-judged against the full story"),
+    ("PartB_Generative_RAG_QA.ipynb", "nat[\"abstain_A\"]", "B12_pipeline_A_vs_B_matched.png", "Pipeline A vs B – gap by answer type and matched flag measures"),
+    ("PartB_Generative_RAG_QA.ipynb", "def run_turn(", "B13_history_conditions.png", "Pipeline B – gold vs own vs no history, and like-for-like comparison with A"),
 ]
 
 def trim(path, pad=20):

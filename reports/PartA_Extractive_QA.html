@@ -7511,7 +7511,7 @@ a.anchor-link {
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
 <main>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=96436a5a">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=a3b128b9">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7528,7 +7528,10 @@ a.anchor-link {
 </code></pre>
 <ul>
 <li><strong>Conversational input.</strong> CoQA questions are context-dependent ("<em>Where did <strong>she</strong> live?</em>"), so the query is the
-last <em>H</em> gold question/answer turns followed by the current question. <em>H</em> is chosen by an ablation on the <strong>train</strong> split, so no validation data is used to pick it.</li>
+last <em>H</em> gold question/answer turns followed by the current question. <em>H</em> is chosen by an ablation on the <strong>train</strong> split, so no validation data is used to pick it.
+<strong>The ablation picks H = 0</strong> (§4): history text hurts this SQuAD-trained reader. The final Pipeline A is therefore a <strong>single-turn</strong> reader that
+answers each question on its own; it does not resolve "<em>she</em>" or "<em>and then?</em>" from earlier turns. Because it uses no history, its scores are the same
+whether earlier answers are gold or its own. The conversational part of CoQA is left to Pipeline B.</li>
 <li><strong>Candidate scoring.</strong> For each window, start and end logits are soft-maxed over the context tokens plus <code>[CLS]</code>.
 A span's confidence is $P(\text{span}) = p_{start}(i)\,p_{end}(j)$ and the no-answer confidence is $p_{start}(0)\,p_{end}(0)$.
 Spans with the same normalised text are de-duplicated, keeping the maximum score.</li>
@@ -7539,7 +7542,7 @@ the system emits the explicit flag <strong><code>&lt;NO ANSWER&gt;</code></stron
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=f21f5695">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=001cbd44">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7553,14 +7556,13 @@ the system emits the explicit flag <strong><code>&lt;NO ANSWER&gt;</code></stron
 <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"TRANSFORMERS_VERBOSITY"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"error"</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="n">warnings</span><span class="o">.</span><span class="n">filterwarnings</span><span class="p">(</span><span class="s2">"ignore"</span><span class="p">)</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">re</span><span class="o">,</span><span class="w"> </span><span class="nn">json</span><span class="o">,</span><span class="w"> </span><span class="nn">math</span><span class="o">,</span><span class="w"> </span><span class="nn">string</span><span class="o">,</span><span class="w"> </span><span class="nn">random</span><span class="o">,</span><span class="w"> </span><span class="nn">time</span><span class="o">,</span><span class="w"> </span><span class="nn">warnings</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span><span class="p">,</span> <span class="n">defaultdict</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span><span class="o">,</span><span class="w"> </span><span class="nn">json</span><span class="o">,</span><span class="w"> </span><span class="nn">math</span><span class="o">,</span><span class="w"> </span><span class="nn">string</span><span class="o">,</span><span class="w"> </span><span class="nn">random</span><span class="o">,</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dataset</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoTokenizer</span><span class="p">,</span> <span class="n">AutoModelForQuestionAnswering</span>
@@ -7606,7 +7608,7 @@ the system emits the explicit flag <strong><code>&lt;NO ANSWER&gt;</code></stron
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=d5ea399e">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=8f217278">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7617,7 +7619,7 @@ Answer types: <strong>span</strong> (free-form text, usually a near-verbatim pas
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=04b750c4">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=aae6ed76">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7749,7 +7751,7 @@ Answer types: <strong>span</strong> (free-form text, usually a near-verbatim pas
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=047bc3e0">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=2dc0cb04">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7761,7 +7763,7 @@ with a story from a <strong>different domain</strong>, with no history, and its 
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=e399584f">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=9d252608">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7859,7 +7861,176 @@ with a story from a <strong>different domain</strong>, with no history, and its 
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=8392ab0b">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=9cd955bb">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p><strong>Are the synthetic questions really unanswerable? (label audit)</strong> Pairing a question with a foreign story does not guarantee that the story lacks an
+answer: a generic question such as "<em>Where did they go?</em>" may still be answerable there. Every adversarial item is therefore checked by an LLM judge
+(<code>qwen3.5:9b</code> through a local Ollama server, temperature 0, cached in <code>outputs/partA/llm_cache.jsonl</code>). The judge is told to be <strong>lenient</strong>: it may resolve
+pronouns to the passage's main characters and must mark the question ANSWERABLE whenever the passage states a specific answer. Items it marks
+answerable are kept in the set but reported separately; §6 gives results on the <strong>verified</strong> items as well.</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=f312f793">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [4]:</div>
+<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="cm-editor cm-s-jupyter">
+<div class="highlight hl-ipython3"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">urllib.request</span><span class="o">,</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="n">OLLAMA</span><span class="p">,</span> <span class="n">AUDIT_MODEL</span> <span class="o">=</span> <span class="s2">"http://127.0.0.1:11434"</span><span class="p">,</span> <span class="s2">"qwen3.5:9b"</span>
+<span class="n">LLM_CACHE</span> <span class="o">=</span> <span class="n">OUT</span> <span class="o">/</span> <span class="s2">"llm_cache.jsonl"</span>
+<span class="n">_cache</span> <span class="o">=</span> <span class="p">{}</span>
+<span class="k">if</span> <span class="n">LLM_CACHE</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="nb">open</span><span class="p">(</span><span class="n">LLM_CACHE</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">):</span>
+        <span class="n">d</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">line</span><span class="p">);</span> <span class="n">_cache</span><span class="p">[</span><span class="n">d</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">d</span><span class="p">[</span><span class="s2">"value"</span><span class="p">]</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">chat</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">system</span><span class="p">,</span> <span class="n">user</span><span class="p">,</span> <span class="n">schema</span><span class="p">,</span> <span class="n">num_ctx</span><span class="o">=</span><span class="mi">4096</span><span class="p">):</span>
+    <span class="n">body</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"model"</span><span class="p">:</span> <span class="n">model</span><span class="p">,</span> <span class="s2">"stream"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"think"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"keep_alive"</span><span class="p">:</span> <span class="s2">"10m"</span><span class="p">,</span> <span class="s2">"format"</span><span class="p">:</span> <span class="n">schema</span><span class="p">,</span>
+            <span class="s2">"options"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"temperature"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"seed"</span><span class="p">:</span> <span class="n">SEED</span><span class="p">,</span> <span class="s2">"num_ctx"</span><span class="p">:</span> <span class="n">num_ctx</span><span class="p">,</span> <span class="s2">"num_predict"</span><span class="p">:</span> <span class="mi">256</span><span class="p">},</span>
+            <span class="s2">"messages"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"system"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="n">system</span><span class="p">},</span> <span class="p">{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="n">user</span><span class="p">}]}</span>
+    <span class="n">k</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha1</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_cache</span><span class="p">:</span>
+        <span class="n">req</span> <span class="o">=</span> <span class="n">urllib</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">Request</span><span class="p">(</span><span class="n">OLLAMA</span> <span class="o">+</span> <span class="s2">"/api/chat"</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span> <span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">"Content-Type"</span><span class="p">:</span> <span class="s2">"application/json"</span><span class="p">})</span>
+        <span class="n">_cache</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">urllib</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">urlopen</span><span class="p">(</span><span class="n">req</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">900</span><span class="p">)</span><span class="o">.</span><span class="n">read</span><span class="p">())[</span><span class="s2">"message"</span><span class="p">][</span><span class="s2">"content"</span><span class="p">]</span>
+        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">LLM_CACHE</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+            <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span><span class="s2">"key"</span><span class="p">:</span> <span class="n">k</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">:</span> <span class="n">_cache</span><span class="p">[</span><span class="n">k</span><span class="p">]},</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">_cache</span><span class="p">[</span><span class="n">k</span><span class="p">])</span>
+
+<span class="n">AUDIT_SYSTEM</span> <span class="o">=</span> <span class="s2">"You check reading-comprehension questions for answerability. You use only the passage, never outside knowledge."</span>
+<span class="n">AUDIT_SCHEMA</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"object"</span><span class="p">,</span> <span class="s2">"properties"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"reasoning"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">},</span> <span class="s2">"answer"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">},</span>
+                <span class="s2">"verdict"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">,</span> <span class="s2">"enum"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"ANSWERABLE"</span><span class="p">,</span> <span class="s2">"NOT_ANSWERABLE"</span><span class="p">]}},</span> <span class="s2">"required"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"reasoning"</span><span class="p">,</span> <span class="s2">"answer"</span><span class="p">,</span> <span class="s2">"verdict"</span><span class="p">]}</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">audit_prompt</span><span class="p">(</span><span class="n">story</span><span class="p">,</span> <span class="n">question</span><span class="p">):</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"""PASSAGE:</span>
+<span class="si">{</span><span class="n">story</span><span class="si">}</span>
+
+<span class="s2">QUESTION: </span><span class="si">{</span><span class="n">question</span><span class="si">}</span>
+
+<span class="s2">This question was written for a different passage. Decide whether THIS passage nevertheless contains a specific answer a careful reader</span>
+<span class="s2">would give. Be lenient: if a pronoun (he, she, they, it) can be read as the passage's main character or topic and the passage then states</span>
+<span class="s2">an answer, the question is ANSWERABLE. Answer NOT_ANSWERABLE only if the passage does not state an answer. Give a one-sentence reasoning,</span>
+<span class="s2">then the answer quoted from the passage (empty if none), then the verdict. Return JSON."""</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">audit</span><span class="p">(</span><span class="n">df</span><span class="p">):</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">[</span><span class="n">chat</span><span class="p">(</span><span class="n">AUDIT_MODEL</span><span class="p">,</span> <span class="n">AUDIT_SYSTEM</span><span class="p">,</span> <span class="n">audit_prompt</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">q</span><span class="p">),</span> <span class="n">AUDIT_SCHEMA</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">q</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">story</span><span class="p">,</span> <span class="n">df</span><span class="o">.</span><span class="n">question</span><span class="p">)]</span>
+    <span class="k">try</span><span class="p">:</span>   <span class="c1"># unload the judge to free GPU memory</span>
+        <span class="n">urllib</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">urlopen</span><span class="p">(</span><span class="n">urllib</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">Request</span><span class="p">(</span><span class="n">OLLAMA</span> <span class="o">+</span> <span class="s2">"/api/generate"</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span><span class="s2">"model"</span><span class="p">:</span> <span class="n">AUDIT_MODEL</span><span class="p">,</span> <span class="s2">"keep_alive"</span><span class="p">:</span> <span class="mi">0</span><span class="p">})</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span>
+                                                      <span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">"Content-Type"</span><span class="p">:</span> <span class="s2">"application/json"</span><span class="p">}),</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">60</span><span class="p">)</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+        <span class="k">pass</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">o</span><span class="p">[</span><span class="s2">"verdict"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"NOT_ANSWERABLE"</span> <span class="k">for</span> <span class="n">o</span> <span class="ow">in</span> <span class="n">out</span><span class="p">],</span> <span class="p">[</span><span class="n">o</span><span class="p">[</span><span class="s2">"answer"</span><span class="p">]</span> <span class="k">for</span> <span class="n">o</span> <span class="ow">in</span> <span class="n">out</span><span class="p">]</span>
+
+<span class="n">adv_df</span><span class="p">[</span><span class="s2">"verified_unanswerable"</span><span class="p">],</span> <span class="n">adv_df</span><span class="p">[</span><span class="s2">"audit_answer"</span><span class="p">]</span> <span class="o">=</span> <span class="n">audit</span><span class="p">(</span><span class="n">adv_df</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Label audit: </span><span class="si">{</span><span class="n">adv_df</span><span class="o">.</span><span class="n">verified_unanswerable</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2"> of </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">adv_df</span><span class="p">)</span><span class="si">}</span><span class="s2"> adversarial questions verified unanswerable "</span>
+      <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="n">adv_df</span><span class="o">.</span><span class="n">verified_unanswerable</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2">); </span><span class="si">{</span><span class="p">(</span><span class="o">~</span><span class="n">adv_df</span><span class="o">.</span><span class="n">verified_unanswerable</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2"> judged answerable in the foreign story."</span><span class="p">)</span>
+<span class="n">display</span><span class="p">(</span><span class="n">adv_df</span><span class="p">[</span><span class="o">~</span><span class="n">adv_df</span><span class="o">.</span><span class="n">verified_unanswerable</span><span class="p">][[</span><span class="s2">"source"</span><span class="p">,</span> <span class="s2">"question"</span><span class="p">,</span> <span class="s2">"audit_answer"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">8</span><span class="p">))</span>
+<span class="n">adv_df</span><span class="p">[[</span><span class="s2">"source"</span><span class="p">,</span> <span class="s2">"story_id"</span><span class="p">,</span> <span class="s2">"question"</span><span class="p">,</span> <span class="s2">"verified_unanswerable"</span><span class="p">,</span> <span class="s2">"audit_answer"</span><span class="p">]]</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="n">OUT</span> <span class="o">/</span> <span class="s2">"adversarial_label_audit.csv"</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>Label audit: 267 of 300 adversarial questions verified unanswerable (89.0%); 33 judged answerable in the foreign story.
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
+<div>
+<style scoped="">
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>source</th>
+<th>question</th>
+<th>audit_answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>7</th>
+<td>adv:race</td>
+<td>where'd they go?</td>
+<td>Virginia</td>
+</tr>
+<tr>
+<th>10</th>
+<td>adv:race</td>
+<td>Do you know why?</td>
+<td>"You don't have enough space... And that's not possible in most elevators, s...</td>
+</tr>
+<tr>
+<th>14</th>
+<td>adv:race</td>
+<td>How sure is he?</td>
+<td>no mistakes</td>
+</tr>
+<tr>
+<th>18</th>
+<td>adv:race</td>
+<td>Since when?</td>
+<td>18-12-18.25</td>
+</tr>
+<tr>
+<th>23</th>
+<td>adv:gutenberg</td>
+<td>Does anyone join them?</td>
+<td>"Paddy the Beaver said that he would go, too"</td>
+</tr>
+<tr>
+<th>26</th>
+<td>adv:gutenberg</td>
+<td>What was he?</td>
+<td>Daylight</td>
+</tr>
+<tr>
+<th>35</th>
+<td>adv:wikipedia</td>
+<td>when?</td>
+<td>Permission was granted in 822 CE... The platform was finished in 827 CE</td>
+</tr>
+<tr>
+<th>74</th>
+<td>adv:wikipedia</td>
+<td>So they are exposed to what?</td>
+<td>education, training, employment and unemployment, as well as transitions fro...</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=f336900d">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7871,16 +8042,15 @@ Hugging Face split: the same 500 stories, questions and turn ids, which the asse
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=4ad3eb3a">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=92f40699">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [4]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [5]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">urllib.request</span>
-<span class="n">COQA_DEV_URL</span> <span class="o">=</span> <span class="s2">"https://downloads.cs.stanford.edu/nlp/data/coqa/coqa-dev-v1.0.json"</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="n">COQA_DEV_URL</span> <span class="o">=</span> <span class="s2">"https://downloads.cs.stanford.edu/nlp/data/coqa/coqa-dev-v1.0.json"</span>
 <span class="n">COQA_DEV</span> <span class="o">=</span> <span class="n">Path</span><span class="o">.</span><span class="n">home</span><span class="p">()</span> <span class="o">/</span> <span class="s2">".cache"</span> <span class="o">/</span> <span class="s2">"coqa_official"</span> <span class="o">/</span> <span class="s2">"coqa-dev-v1.0.json"</span>
 <span class="k">if</span> <span class="ow">not</span> <span class="n">COQA_DEV</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
     <span class="n">COQA_DEV</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
@@ -7914,7 +8084,7 @@ Of the 67 questions labelled 'unknown', 54 (81%) have at least one other annotat
 </div>
 </div>
 <div class="jp-OutputArea-child jp-OutputArea-executeResult">
-<div class="jp-OutputPrompt jp-OutputArea-prompt">Out[4]:</div>
+<div class="jp-OutputPrompt jp-OutputArea-prompt">Out[5]:</div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
 <div>
 <style scoped="">
@@ -7967,7 +8137,7 @@ Of the 67 questions labelled 'unknown', 54 (81%) have at least one other annotat
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=f4d4c393">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=188b5657">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7977,12 +8147,12 @@ Of the 67 questions labelled 'unknown', 54 (81%) have at least one other annotat
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=583c56a3">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=18536957">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [5]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [6]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">tok</span> <span class="o">=</span> <span class="n">AutoTokenizer</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="n">MODEL_NAME</span><span class="p">)</span>
@@ -8093,7 +8263,7 @@ Of the 67 questions labelled 'unknown', 54 (81%) have at least one other annotat
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=28c40f22">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=c650626b">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8114,12 +8284,12 @@ Several candidates can be relevant at once, for example "<em>in a barn</em>" and
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=31a854f6">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=0e68d861">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [6]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [7]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">token_f1</span><span class="p">(</span><span class="n">pred</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">gold</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
@@ -8188,7 +8358,7 @@ Several candidates can be relevant at once, for example "<em>in a barn</em>" and
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=a7b99ff4">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=d51705e8">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8198,12 +8368,12 @@ Several candidates can be relevant at once, for example "<em>in a barn</em>" and
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=d69381e2">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=dd9ac656">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [7]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [8]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">train_dev</span> <span class="o">=</span> <span class="n">flatten</span><span class="p">(</span><span class="n">coqa</span><span class="p">[</span><span class="s2">"train"</span><span class="p">]</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">60</span><span class="p">)))</span>
@@ -8317,13 +8487,13 @@ Several candidates can be relevant at once, for example "<em>in a barn</em>" and
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=ec823a4b">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=26a9a172">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="4.2-Calibrating-the-no-answer-score-(tuned-on-the-train-split)">4.2 Calibrating the no-answer score (tuned on the <strong>train</strong> split)<a class="anchor-link" href="#4.2-Calibrating-the-no-answer-score-(tuned-on-the-train-split)">¶</a></h2><p>On a first run, the raw SQuAD 2.0 null head abstained on <strong>28 %</strong> of answerable CoQA questions. CoQA questions are elliptical
+<h2 id="4.2-Calibrating-the-no-answer-score-(tuned-on-the-train-split)">4.2 Calibrating the no-answer score (tuned on the <strong>train</strong> split)<a class="anchor-link" href="#4.2-Calibrating-the-no-answer-score-(tuned-on-the-train-split)">¶</a></h2><p>Uncalibrated, the SQuAD 2.0 null head abstains on <strong>28 %</strong> of answerable CoQA questions. CoQA questions are elliptical
 ("<em>and in Canada?</em>") and fall outside the SQuAD 2.0 distribution. The standard SQuAD 2.0 remedy is a <em>null-score threshold</em>, which we
 implement as one multiplicative bias $\alpha$ on the null confidence: $\tilde p_{null}=\alpha\,p_{null}$. $\alpha$ is chosen to maximise top-1
 token-F1 on a <strong>train</strong> dev set (200 stories). That set includes adversarial unanswerables in the same proportion as the evaluation set, so the
@@ -8332,12 +8502,12 @@ validation data never influences the choice. Near the optimum the F1 curve is fl
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=d7af541c">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=50651265">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [8]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [9]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">calib_nat</span> <span class="o">=</span> <span class="n">flatten</span><span class="p">(</span><span class="n">coqa</span><span class="p">[</span><span class="s2">"train"</span><span class="p">]</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">60</span><span class="p">,</span> <span class="mi">260</span><span class="p">)))</span>
@@ -8358,8 +8528,7 @@ validation data never influences the choice. Near the optimum the F1 curve is fl
 <span class="n">calib_curve</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">([</span><span class="nb">dict</span><span class="p">(</span><span class="n">alpha</span><span class="o">=</span><span class="n">a</span><span class="p">,</span> <span class="n">top1_F1</span><span class="o">=</span><span class="n">top1_f1</span><span class="p">(</span><span class="n">calib</span><span class="o">.</span><span class="n">cands_full</span><span class="p">,</span> <span class="n">calib</span><span class="o">.</span><span class="n">answer</span><span class="p">,</span> <span class="n">a</span><span class="p">),</span>
                                  <span class="n">MRR</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">([</span><span class="n">reciprocal_rank</span><span class="p">(</span><span class="n">relevance_vector</span><span class="p">(</span><span class="n">rank_with_null_bias</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">a</span><span class="p">),</span> <span class="n">g</span><span class="p">))</span> <span class="k">for</span> <span class="n">c</span><span class="p">,</span> <span class="n">g</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">calib</span><span class="o">.</span><span class="n">cands_full</span><span class="p">,</span> <span class="n">calib</span><span class="o">.</span><span class="n">answer</span><span class="p">)]))</span>
                             <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">alphas</span><span class="p">])</span>
-<span class="c1"># Tolerance rule: the F1 curve is flat near its optimum, so we take the LARGEST alpha (most willing to abstain) whose</span>
-<span class="c1"># train F1 is within 0.5 pp of the best. The task stresses flagging unanswerable questions, and this costs &lt; 0.5 pp of F1.</span>
+<span class="c1"># tolerance rule: largest alpha within 0.5 pp of the best train F1</span>
 <span class="n">best_f1</span> <span class="o">=</span> <span class="n">calib_curve</span><span class="o">.</span><span class="n">top1_F1</span><span class="o">.</span><span class="n">max</span><span class="p">()</span>
 <span class="n">NULL_ALPHA</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">calib_curve</span><span class="p">[</span><span class="n">calib_curve</span><span class="o">.</span><span class="n">top1_F1</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">best_f1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">0.005</span><span class="p">]</span><span class="o">.</span><span class="n">alpha</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="si">:</span><span class="s1">.3g</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
 <span class="n">ALPHA_F1_OPT</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">calib_curve</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">calib_curve</span><span class="o">.</span><span class="n">top1_F1</span><span class="o">.</span><span class="n">idxmax</span><span class="p">(),</span><span class="w"> </span><span class="s2">"alpha"</span><span class="p">]</span><span class="si">:</span><span class="s1">.3g</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
@@ -8373,6 +8542,16 @@ validation data never influences the choice. Near the optimum the F1 curve is fl
 <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">();</span> <span class="n">ax</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="n">alpha</span><span class="o">=</span><span class="mf">.3</span><span class="p">);</span> <span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">();</span> <span class="n">plt</span><span class="o">.</span><span class="n">savefig</span><span class="p">(</span><span class="n">OUT</span> <span class="o">/</span> <span class="s2">"null_bias_calibration.png"</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">150</span><span class="p">);</span> <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"N calibration questions = </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">calib</span><span class="p">)</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">calib_adv</span><span class="p">)</span><span class="si">}</span><span class="s2"> adversarial). Chosen alpha = </span><span class="si">{</span><span class="n">NULL_ALPHA</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">calib_curve</span><span class="o">.</span><span class="n">iloc</span><span class="p">[::</span><span class="mi">5</span><span class="p">]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span><span class="o">.</span><span class="n">to_string</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+
+<span class="c1"># re-tune alpha without unverified synthetic items, and on natural questions only</span>
+<span class="n">calib_adv</span><span class="p">[</span><span class="s2">"verified_unanswerable"</span><span class="p">],</span> <span class="n">_</span> <span class="o">=</span> <span class="n">audit</span><span class="p">(</span><span class="n">calib_adv</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">tune</span><span class="p">(</span><span class="n">df</span><span class="p">):</span>
+    <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">top1_f1</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">cands_full</span><span class="p">,</span> <span class="n">df</span><span class="o">.</span><span class="n">answer</span><span class="p">,</span> <span class="n">a</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">alphas</span><span class="p">])</span>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">alphas</span><span class="p">[</span><span class="n">f</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">f</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">0.005</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="si">:</span><span class="s2">.3g</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">calib_verified</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">concat</span><span class="p">([</span><span class="n">calib_nat</span><span class="p">,</span> <span class="n">calib_adv</span><span class="p">[</span><span class="n">calib_adv</span><span class="o">.</span><span class="n">verified_unanswerable</span><span class="p">]],</span> <span class="n">ignore_index</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Train adversarial items verified unanswerable by the audit: </span><span class="si">{</span><span class="n">calib_adv</span><span class="o">.</span><span class="n">verified_unanswerable</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2"> of </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">calib_adv</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"alpha re-tuned on natural + verified adversarial items: </span><span class="si">{</span><span class="n">tune</span><span class="p">(</span><span class="n">calib_verified</span><span class="p">)</span><span class="si">}</span><span class="s2"> | on natural train questions only: </span><span class="si">{</span><span class="n">tune</span><span class="p">(</span><span class="n">calib_nat</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+      <span class="sa">f</span><span class="s2">"| chosen: </span><span class="si">{</span><span class="n">NULL_ALPHA</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -8411,13 +8590,21 @@ validation data never influences the choice. Near the optimum the F1 curve is fl
  1.0000   0.4668 0.5891
  3.1623   0.4377 0.5729
 10.0000   0.4074 0.5563
+Train adversarial items verified unanswerable by the audit: 106 of 113.
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>alpha re-tuned on natural + verified adversarial items: 0.0126 | on natural train questions only: 0.00126 | chosen: 0.02
 </pre>
 </div>
 </div>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=75f8c5ee">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=3d2aa4da">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8427,12 +8614,12 @@ validation data never influences the choice. Near the optimum the F1 curve is fl
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=6fa26a37">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=c7761bc5">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [9]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [10]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">t0</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
@@ -8472,7 +8659,7 @@ validation data never influences the choice. Near the optimum the F1 curve is fl
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Inference on 8283 questions: 142.2s on cuda
+<pre>Inference on 8283 questions: 89.6s on cuda
 </pre>
 </div>
 </div>
@@ -8486,7 +8673,7 @@ validation data never influences the choice. Near the optimum the F1 curve is fl
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=bb79be91">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=72fa2853">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8497,12 +8684,12 @@ All 8,283 ranked lists are saved in <code>outputs/partA/pipelineA_topk_candidate
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=7825a67a">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=341eb653">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [10]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [11]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">show_topk</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="n">TOP_K</span><span class="p">):</span>
@@ -8644,7 +8831,7 @@ Gold     : unknown
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=014731d4">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=e8c072d7">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8652,32 +8839,57 @@ Gold     : unknown
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <h2 id="6.-Evaluation-results:-Recall@K,-MRR,-MAP">6. Evaluation results: Recall@K, MRR, MAP<a class="anchor-link" href="#6.-Evaluation-results:-Recall@K,-MRR,-MAP">¶</a></h2><p>Rank metrics are computed on questions whose gold answer is an extractable <strong>span</strong> or <strong>unknown</strong>. The 1,613 <em>yes/no</em> questions are
 reported separately: a span extractor cannot output the tokens "yes"/"no" unless they happen to occur in the passage, so including them would measure
-a task the architecture cannot do rather than ranking quality.</p>
+a task the architecture cannot do rather than ranking quality. §6.3 brings them back at evidence level and also scores them as plain failures.</p>
+<p><strong>MAP and near-duplicates.</strong> Candidates are de-duplicated only by exact normalised text, so "<em>the yard</em>", "<em>in the yard</em>" and "<em>play in the yard</em>" can
+all be relevant, and AP averages precision over every one of them. The extra column <strong>MAP (no near-duplicates)</strong> counts a relevant candidate only if its
+passage span does not overlap an earlier relevant candidate, so each distinct answer is counted once. This shows how much the variants move MAP, and in
+which direction.</p>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=769f1561">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=230e8ff6">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [11]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [12]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-ipython3"><pre><span></span><span class="n">rank_df</span> <span class="o">=</span> <span class="n">all_df</span><span class="p">[</span><span class="n">all_df</span><span class="o">.</span><span class="n">atype</span> <span class="o">!=</span> <span class="s2">"yes/no"</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+<div class="highlight hl-ipython3"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">suppress_overlaps</span><span class="p">(</span><span class="n">cands</span><span class="p">,</span> <span class="n">rels</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Relevance with near-duplicates removed: a relevant span overlapping an earlier relevant span is not counted again."""</span>
+    <span class="n">kept</span><span class="p">,</span> <span class="n">out</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">c</span><span class="p">,</span> <span class="n">r</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">cands</span><span class="p">,</span> <span class="n">rels</span><span class="p">):</span>
+        <span class="n">dup</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">c</span><span class="p">[</span><span class="s2">"is_null"</span><span class="p">]</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span><span class="n">c</span><span class="p">[</span><span class="s2">"char_start"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">e</span> <span class="ow">and</span> <span class="n">s</span> <span class="o">&lt;</span> <span class="n">c</span><span class="p">[</span><span class="s2">"char_end"</span><span class="p">]</span> <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">kept</span><span class="p">)</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="mi">0</span> <span class="k">if</span> <span class="n">dup</span> <span class="k">else</span> <span class="n">r</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">r</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">c</span><span class="p">[</span><span class="s2">"is_null"</span><span class="p">]:</span>
+            <span class="n">kept</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">c</span><span class="p">[</span><span class="s2">"char_start"</span><span class="p">],</span> <span class="n">c</span><span class="p">[</span><span class="s2">"char_end"</span><span class="p">]))</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+<span class="n">rank_df</span> <span class="o">=</span> <span class="n">all_df</span><span class="p">[</span><span class="n">all_df</span><span class="o">.</span><span class="n">atype</span> <span class="o">!=</span> <span class="s2">"yes/no"</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+<span class="n">rank_df</span><span class="p">[</span><span class="s2">"rels_nodup"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">suppress_overlaps</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span><span class="p">,</span> <span class="n">r</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">rank_df</span><span class="o">.</span><span class="n">candidates</span><span class="p">,</span> <span class="n">rank_df</span><span class="o">.</span><span class="n">rels</span><span class="p">)]</span>
 <span class="n">groups</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"ALL (natural span + unknown + adversarial)"</span><span class="p">:</span> <span class="n">rank_df</span><span class="p">,</span>
     <span class="s2">"natural – span answers"</span><span class="p">:</span> <span class="n">rank_df</span><span class="p">[(</span><span class="n">rank_df</span><span class="o">.</span><span class="n">split</span> <span class="o">==</span> <span class="s2">"natural"</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">rank_df</span><span class="o">.</span><span class="n">atype</span> <span class="o">==</span> <span class="s2">"span"</span><span class="p">)],</span>
     <span class="s2">"natural – unknown (unanswerable)"</span><span class="p">:</span> <span class="n">rank_df</span><span class="p">[(</span><span class="n">rank_df</span><span class="o">.</span><span class="n">split</span> <span class="o">==</span> <span class="s2">"natural"</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">rank_df</span><span class="o">.</span><span class="n">atype</span> <span class="o">==</span> <span class="s2">"unknown"</span><span class="p">)],</span>
     <span class="s2">"adversarial – unanswerable"</span><span class="p">:</span> <span class="n">rank_df</span><span class="p">[</span><span class="n">rank_df</span><span class="o">.</span><span class="n">split</span> <span class="o">==</span> <span class="s2">"adversarial"</span><span class="p">],</span>
 <span class="p">}</span>
-<span class="n">summary</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="n">name</span><span class="p">:</span> <span class="n">mean_metrics</span><span class="p">(</span><span class="n">g</span><span class="o">.</span><span class="n">rels</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">groups</span><span class="o">.</span><span class="n">items</span><span class="p">()})</span><span class="o">.</span><span class="n">T</span>
+<span class="n">extra_groups</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"natural only (span + unknown)"</span><span class="p">:</span> <span class="n">rank_df</span><span class="p">[</span><span class="n">rank_df</span><span class="o">.</span><span class="n">split</span> <span class="o">==</span> <span class="s2">"natural"</span><span class="p">],</span>
+    <span class="s2">"adversarial – verified by the label audit"</span><span class="p">:</span> <span class="n">rank_df</span><span class="p">[(</span><span class="n">rank_df</span><span class="o">.</span><span class="n">split</span> <span class="o">==</span> <span class="s2">"adversarial"</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">rank_df</span><span class="o">.</span><span class="n">verified_unanswerable</span> <span class="o">==</span> <span class="kc">True</span><span class="p">)],</span>
+<span class="p">}</span>
+<span class="n">summary</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="n">name</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="o">**</span><span class="n">mean_metrics</span><span class="p">(</span><span class="n">g</span><span class="o">.</span><span class="n">rels</span><span class="o">.</span><span class="n">tolist</span><span class="p">()),</span> <span class="o">**</span><span class="p">{</span><span class="s2">"MAP (no near-duplicates)"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">([</span><span class="n">average_precision</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">g</span><span class="o">.</span><span class="n">rels_nodup</span><span class="p">])})</span>
+                        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">g</span> <span class="ow">in</span> <span class="p">{</span><span class="o">**</span><span class="n">groups</span><span class="p">,</span> <span class="o">**</span><span class="n">extra_groups</span><span class="p">}</span><span class="o">.</span><span class="n">items</span><span class="p">()})</span><span class="o">.</span><span class="n">T</span>
 <span class="n">summary</span><span class="p">[</span><span class="s2">"N"</span><span class="p">]</span> <span class="o">=</span> <span class="n">summary</span><span class="p">[</span><span class="s2">"N"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
 <span class="n">display</span><span class="p">(</span><span class="n">summary</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">))</span>
+<span class="n">nat_rank</span> <span class="o">=</span> <span class="n">rank_df</span><span class="p">[</span><span class="n">rank_df</span><span class="o">.</span><span class="n">split</span> <span class="o">==</span> <span class="s2">"natural"</span><span class="p">]</span>
+<span class="n">raw_rels_all</span> <span class="o">=</span> <span class="p">[</span><span class="n">relevance_vector</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">g</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span><span class="p">,</span> <span class="n">g</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">rank_df</span><span class="o">.</span><span class="n">candidates_raw</span><span class="p">,</span> <span class="n">rank_df</span><span class="o">.</span><span class="n">answer</span><span class="p">)]</span>
 <span class="n">raw_vs_cal</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-    <span class="s2">"uncalibrated (α=1)"</span><span class="p">:</span> <span class="n">mean_metrics</span><span class="p">([</span><span class="n">relevance_vector</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">g</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span><span class="p">,</span> <span class="n">g</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">rank_df</span><span class="o">.</span><span class="n">candidates_raw</span><span class="p">,</span> <span class="n">rank_df</span><span class="o">.</span><span class="n">answer</span><span class="p">)]),</span>
-    <span class="sa">f</span><span class="s2">"calibrated (α=</span><span class="si">{</span><span class="n">NULL_ALPHA</span><span class="si">}</span><span class="s2">)"</span><span class="p">:</span> <span class="n">mean_metrics</span><span class="p">(</span><span class="n">rank_df</span><span class="o">.</span><span class="n">rels</span><span class="o">.</span><span class="n">tolist</span><span class="p">())})</span><span class="o">.</span><span class="n">T</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">"Effect of the null-score calibration on the ranked set:"</span><span class="p">)</span>
+    <span class="s2">"all ranked – uncalibrated (α=1)"</span><span class="p">:</span> <span class="n">mean_metrics</span><span class="p">(</span><span class="n">raw_rels_all</span><span class="p">),</span>
+    <span class="sa">f</span><span class="s2">"all ranked – calibrated (α=</span><span class="si">{</span><span class="n">NULL_ALPHA</span><span class="si">}</span><span class="s2">)"</span><span class="p">:</span> <span class="n">mean_metrics</span><span class="p">(</span><span class="n">rank_df</span><span class="o">.</span><span class="n">rels</span><span class="o">.</span><span class="n">tolist</span><span class="p">()),</span>
+    <span class="s2">"natural only – uncalibrated (α=1)"</span><span class="p">:</span> <span class="n">mean_metrics</span><span class="p">([</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">raw_rels_all</span><span class="p">,</span> <span class="n">rank_df</span><span class="o">.</span><span class="n">split</span><span class="p">)</span> <span class="k">if</span> <span class="n">s</span> <span class="o">==</span> <span class="s2">"natural"</span><span class="p">]),</span>
+    <span class="sa">f</span><span class="s2">"natural only – calibrated (α=</span><span class="si">{</span><span class="n">NULL_ALPHA</span><span class="si">}</span><span class="s2">)"</span><span class="p">:</span> <span class="n">mean_metrics</span><span class="p">(</span><span class="n">nat_rank</span><span class="o">.</span><span class="n">rels</span><span class="o">.</span><span class="n">tolist</span><span class="p">())})</span><span class="o">.</span><span class="n">T</span>
+<span class="n">raw_vs_cal</span><span class="p">[</span><span class="s2">"N"</span><span class="p">]</span> <span class="o">=</span> <span class="n">raw_vs_cal</span><span class="p">[</span><span class="s2">"N"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Effect of the null-score calibration, with and without the synthetic questions:"</span><span class="p">)</span>
 <span class="n">display</span><span class="p">(</span><span class="n">raw_vs_cal</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">))</span>
 <span class="n">summary</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="n">OUT</span> <span class="o">/</span> <span class="s2">"rank_metrics_summary.csv"</span><span class="p">)</span>
 
@@ -8722,6 +8934,7 @@ a task the architecture cannot do rather than ranking quality.</p>
 <th>MRR</th>
 <th>MAP</th>
 <th>N</th>
+<th>MAP (no near-duplicates)</th>
 </tr>
 </thead>
 <tbody>
@@ -8734,6 +8947,7 @@ a task the architecture cannot do rather than ranking quality.</p>
 <td>0.6311</td>
 <td>0.5405</td>
 <td>6664</td>
+<td>0.6212</td>
 </tr>
 <tr>
 <th>natural – span answers</th>
@@ -8744,6 +8958,7 @@ a task the architecture cannot do rather than ranking quality.</p>
 <td>0.6296</td>
 <td>0.5337</td>
 <td>6297</td>
+<td>0.6192</td>
 </tr>
 <tr>
 <th>natural – unknown (unanswerable)</th>
@@ -8754,6 +8969,7 @@ a task the architecture cannot do rather than ranking quality.</p>
 <td>0.3649</td>
 <td>0.3649</td>
 <td>67</td>
+<td>0.3649</td>
 </tr>
 <tr>
 <th>adversarial – unanswerable</th>
@@ -8764,6 +8980,29 @@ a task the architecture cannot do rather than ranking quality.</p>
 <td>0.7212</td>
 <td>0.7212</td>
 <td>300</td>
+<td>0.7212</td>
+</tr>
+<tr>
+<th>natural only (span + unknown)</th>
+<td>0.5548</td>
+<td>0.6818</td>
+<td>0.7203</td>
+<td>0.7660</td>
+<td>0.6269</td>
+<td>0.5320</td>
+<td>6364</td>
+<td>0.6165</td>
+</tr>
+<tr>
+<th>adversarial – verified by the label audit</th>
+<td>0.7303</td>
+<td>0.8090</td>
+<td>0.8390</td>
+<td>0.8951</td>
+<td>0.7801</td>
+<td>0.7801</td>
+<td>267</td>
+<td>0.7801</td>
 </tr>
 </tbody>
 </table>
@@ -8773,7 +9012,7 @@ a task the architecture cannot do rather than ranking quality.</p>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Effect of the null-score calibration on the ranked set:
+<pre>Effect of the null-score calibration, with and without the synthetic questions:
 </pre>
 </div>
 </div>
@@ -8809,24 +9048,44 @@ a task the architecture cannot do rather than ranking quality.</p>
 </thead>
 <tbody>
 <tr>
-<th>uncalibrated (α=1)</th>
+<th>all ranked – uncalibrated (α=1)</th>
 <td>0.5096</td>
 <td>0.6828</td>
 <td>0.7290</td>
 <td>0.7764</td>
 <td>0.6065</td>
 <td>0.5237</td>
-<td>6664.0</td>
+<td>6664</td>
 </tr>
 <tr>
-<th>calibrated (α=0.02)</th>
+<th>all ranked – calibrated (α=0.02)</th>
 <td>0.5599</td>
 <td>0.6850</td>
 <td>0.7233</td>
 <td>0.7694</td>
 <td>0.6311</td>
 <td>0.5405</td>
-<td>6664.0</td>
+<td>6664</td>
+</tr>
+<tr>
+<th>natural only – uncalibrated (α=1)</th>
+<td>0.4929</td>
+<td>0.6724</td>
+<td>0.7195</td>
+<td>0.7676</td>
+<td>0.5930</td>
+<td>0.5063</td>
+<td>6364</td>
+</tr>
+<tr>
+<th>natural only – calibrated (α=0.02)</th>
+<td>0.5548</td>
+<td>0.6818</td>
+<td>0.7203</td>
+<td>0.7660</td>
+<td>0.6269</td>
+<td>0.5320</td>
+<td>6364</td>
 </tr>
 </tbody>
 </table>
@@ -8929,7 +9188,7 @@ a task the architecture cannot do rather than ranking quality.</p>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=d6f6cc90">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=e3c79b44">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8939,12 +9198,12 @@ a task the architecture cannot do rather than ranking quality.</p>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=c1222400">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=5cfc6a18">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [12]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [13]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">sys_answer</span><span class="p">(</span><span class="n">row</span><span class="p">):</span>
@@ -8958,15 +9217,28 @@ a task the architecture cannot do rather than ranking quality.</p>
 
 <span class="n">y_true</span> <span class="o">=</span> <span class="p">(</span><span class="n">all_df</span><span class="o">.</span><span class="n">atype</span> <span class="o">==</span> <span class="s2">"unknown"</span><span class="p">)</span><span class="o">.</span><span class="n">values</span>
 <span class="n">y_pred</span> <span class="o">=</span> <span class="n">all_df</span><span class="o">.</span><span class="n">no_answer_flag</span><span class="o">.</span><span class="n">values</span>
-<span class="n">tp</span><span class="p">,</span> <span class="n">fp</span><span class="p">,</span> <span class="n">fn</span> <span class="o">=</span> <span class="p">(</span><span class="n">y_true</span> <span class="o">&amp;</span> <span class="n">y_pred</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(),</span> <span class="p">(</span><span class="o">~</span><span class="n">y_true</span> <span class="o">&amp;</span> <span class="n">y_pred</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(),</span> <span class="p">(</span><span class="n">y_true</span> <span class="o">&amp;</span> <span class="o">~</span><span class="n">y_pred</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
-<span class="n">prec</span><span class="p">,</span> <span class="n">rec</span> <span class="o">=</span> <span class="n">tp</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="n">tp</span> <span class="o">+</span> <span class="n">fp</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">tp</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="n">tp</span> <span class="o">+</span> <span class="n">fn</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"No-answer flag: precision=</span><span class="si">{</span><span class="n">prec</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> recall=</span><span class="si">{</span><span class="n">rec</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> F1=</span><span class="si">{</span><span class="mi">2</span><span class="o">*</span><span class="n">prec</span><span class="o">*</span><span class="n">rec</span><span class="o">/</span><span class="nb">max</span><span class="p">(</span><span class="n">prec</span><span class="o">+</span><span class="n">rec</span><span class="p">,</span><span class="mf">1e-9</span><span class="p">)</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> "</span>
-      <span class="sa">f</span><span class="s2">"(TP=</span><span class="si">{</span><span class="n">tp</span><span class="si">}</span><span class="s2">, FP=</span><span class="si">{</span><span class="n">fp</span><span class="si">}</span><span class="s2">, FN=</span><span class="si">{</span><span class="n">fn</span><span class="si">}</span><span class="s2">, N_unanswerable=</span><span class="si">{</span><span class="n">y_true</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
-<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">m</span> <span class="ow">in</span> <span class="p">[(</span><span class="s2">"natural unknown"</span><span class="p">,</span> <span class="p">(</span><span class="n">all_df</span><span class="o">.</span><span class="n">split</span> <span class="o">==</span> <span class="s2">"natural"</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">y_true</span><span class="p">),</span> <span class="p">(</span><span class="s2">"adversarial"</span><span class="p">,</span> <span class="n">all_df</span><span class="o">.</span><span class="n">split</span> <span class="o">==</span> <span class="s2">"adversarial"</span><span class="p">),</span>
-                <span class="p">(</span><span class="s2">"answerable span"</span><span class="p">,</span> <span class="n">all_df</span><span class="o">.</span><span class="n">atype</span> <span class="o">==</span> <span class="s2">"span"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"yes/no"</span><span class="p">,</span> <span class="n">all_df</span><span class="o">.</span><span class="n">atype</span> <span class="o">==</span> <span class="s2">"yes/no"</span><span class="p">)]:</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  flag rate on </span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">&lt;16</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">all_df</span><span class="p">[</span><span class="n">m</span><span class="p">]</span><span class="o">.</span><span class="n">no_answer_flag</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">flag_prf</span><span class="p">(</span><span class="n">mask</span><span class="p">):</span>
+    <span class="n">t</span><span class="p">,</span> <span class="n">p</span> <span class="o">=</span> <span class="n">y_true</span><span class="p">[</span><span class="n">mask</span><span class="p">],</span> <span class="n">y_pred</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span>
+    <span class="n">tp</span><span class="p">,</span> <span class="n">fp</span><span class="p">,</span> <span class="n">fn</span> <span class="o">=</span> <span class="p">(</span><span class="n">t</span> <span class="o">&amp;</span> <span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(),</span> <span class="p">(</span><span class="o">~</span><span class="n">t</span> <span class="o">&amp;</span> <span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(),</span> <span class="p">(</span><span class="n">t</span> <span class="o">&amp;</span> <span class="o">~</span><span class="n">p</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+    <span class="n">pr</span><span class="p">,</span> <span class="n">rc</span> <span class="o">=</span> <span class="n">tp</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="n">tp</span> <span class="o">+</span> <span class="n">fp</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">tp</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="n">tp</span> <span class="o">+</span> <span class="n">fn</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">N</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">mask</span><span class="o">.</span><span class="n">sum</span><span class="p">()),</span> <span class="n">unanswerable</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">sum</span><span class="p">()),</span> <span class="n">TP</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">tp</span><span class="p">),</span> <span class="n">FP</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">fp</span><span class="p">),</span> <span class="n">FN</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">fn</span><span class="p">),</span>
+                <span class="n">precision</span><span class="o">=</span><span class="n">pr</span><span class="p">,</span> <span class="n">recall</span><span class="o">=</span><span class="n">rc</span><span class="p">,</span> <span class="n">F1</span><span class="o">=</span><span class="mi">2</span> <span class="o">*</span> <span class="n">pr</span> <span class="o">*</span> <span class="n">rc</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="n">pr</span> <span class="o">+</span> <span class="n">rc</span><span class="p">,</span> <span class="mf">1e-9</span><span class="p">),</span> <span class="n">abstention_on_answerable</span><span class="o">=</span><span class="n">p</span><span class="p">[</span><span class="o">~</span><span class="n">t</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span>
+<span class="n">is_nat</span> <span class="o">=</span> <span class="p">(</span><span class="n">all_df</span><span class="o">.</span><span class="n">split</span> <span class="o">==</span> <span class="s2">"natural"</span><span class="p">)</span><span class="o">.</span><span class="n">values</span>
+<span class="n">unanimous</span> <span class="o">=</span> <span class="n">is_nat</span> <span class="o">&amp;</span> <span class="n">y_true</span> <span class="o">&amp;</span> <span class="n">all_df</span><span class="o">.</span><span class="n">refs</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="nb">all</span><span class="p">(</span><span class="n">answer_type</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"unknown"</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">r</span><span class="p">))</span><span class="o">.</span><span class="n">values</span>
+<span class="n">verified</span> <span class="o">=</span> <span class="p">(</span><span class="n">all_df</span><span class="o">.</span><span class="n">verified_unanswerable</span> <span class="o">==</span> <span class="kc">True</span><span class="p">)</span><span class="o">.</span><span class="n">values</span>
+<span class="n">flag_tbl</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
+    <span class="s2">"all (natural + 300 synthetic)"</span><span class="p">:</span> <span class="n">flag_prf</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">all_df</span><span class="p">),</span> <span class="nb">bool</span><span class="p">)),</span>
+    <span class="s2">"natural CoQA only (headline)"</span><span class="p">:</span> <span class="n">flag_prf</span><span class="p">(</span><span class="n">is_nat</span><span class="p">),</span>
+    <span class="s2">"natural answerable + unanimous unknowns"</span><span class="p">:</span> <span class="n">flag_prf</span><span class="p">(</span><span class="n">is_nat</span> <span class="o">&amp;</span> <span class="p">(</span><span class="o">~</span><span class="n">y_true</span> <span class="o">|</span> <span class="n">unanimous</span><span class="p">)),</span>
+    <span class="s2">"natural answerable + verified synthetic"</span><span class="p">:</span> <span class="n">flag_prf</span><span class="p">((</span><span class="n">is_nat</span> <span class="o">&amp;</span> <span class="o">~</span><span class="n">y_true</span><span class="p">)</span> <span class="o">|</span> <span class="n">verified</span><span class="p">)})</span><span class="o">.</span><span class="n">T</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"No-answer flag. Precision depends on how many unanswerable questions a set contains, so the abstention rate on answerable"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"questions and the recall on unanswerable ones are the measures to compare across sets."</span><span class="p">)</span>
+<span class="n">display</span><span class="p">(</span><span class="n">flag_tbl</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">))</span>
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">m</span> <span class="ow">in</span> <span class="p">[(</span><span class="s2">"natural unknown"</span><span class="p">,</span> <span class="n">is_nat</span> <span class="o">&amp;</span> <span class="n">y_true</span><span class="p">),</span> <span class="p">(</span><span class="s2">"unanimous unknown"</span><span class="p">,</span> <span class="n">unanimous</span><span class="p">),</span> <span class="p">(</span><span class="s2">"adversarial"</span><span class="p">,</span> <span class="n">all_df</span><span class="o">.</span><span class="n">split</span> <span class="o">==</span> <span class="s2">"adversarial"</span><span class="p">),</span>
+                <span class="p">(</span><span class="s2">"verified adversarial"</span><span class="p">,</span> <span class="n">verified</span><span class="p">),</span> <span class="p">(</span><span class="s2">"answerable span"</span><span class="p">,</span> <span class="n">all_df</span><span class="o">.</span><span class="n">atype</span> <span class="o">==</span> <span class="s2">"span"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"yes/no"</span><span class="p">,</span> <span class="n">all_df</span><span class="o">.</span><span class="n">atype</span> <span class="o">==</span> <span class="s2">"yes/no"</span><span class="p">)]:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  flag rate on </span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">&lt;20</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">all_df</span><span class="p">[</span><span class="n">m</span><span class="p">]</span><span class="o">.</span><span class="n">no_answer_flag</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">  (N=</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">m</span><span class="p">))</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
 
-<span class="c1"># Diagnostic only (not used for tuning): the precision/recall trade-off of the no-answer flag as alpha varies</span>
+<span class="c1"># diagnostic only: flag precision/recall as alpha varies</span>
 <span class="n">diag</span> <span class="o">=</span> <span class="p">[]</span>
 <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">logspace</span><span class="p">(</span><span class="o">-</span><span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">26</span><span class="p">):</span>
     <span class="n">flag</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">rank_with_null_bias</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">a</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"is_null"</span><span class="p">]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">all_df</span><span class="o">.</span><span class="n">cands_full</span><span class="p">])</span>
@@ -9059,11 +9331,106 @@ a task the architecture cannot do rather than ranking quality.</p>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>No-answer flag: precision=0.210 recall=0.602 F1=0.312 (TP=221, FP=829, FN=146, N_unanswerable=367)
-  flag rate on natural unknown : 0.313
-  flag rate on adversarial     : 0.667
-  flag rate on answerable span : 0.111
-  flag rate on yes/no          : 0.082
+<pre>No-answer flag. Precision depends on how many unanswerable questions a set contains, so the abstention rate on answerable
+questions and the recall on unanswerable ones are the measures to compare across sets.
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
+<div>
+<style scoped="">
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>N</th>
+<th>unanswerable</th>
+<th>TP</th>
+<th>FP</th>
+<th>FN</th>
+<th>precision</th>
+<th>recall</th>
+<th>F1</th>
+<th>abstention_on_answerable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>all (natural + 300 synthetic)</th>
+<td>8283.0</td>
+<td>367.0</td>
+<td>221.0</td>
+<td>829.0</td>
+<td>146.0</td>
+<td>0.210</td>
+<td>0.602</td>
+<td>0.312</td>
+<td>0.105</td>
+</tr>
+<tr>
+<th>natural CoQA only (headline)</th>
+<td>7983.0</td>
+<td>67.0</td>
+<td>21.0</td>
+<td>829.0</td>
+<td>46.0</td>
+<td>0.025</td>
+<td>0.313</td>
+<td>0.046</td>
+<td>0.105</td>
+</tr>
+<tr>
+<th>natural answerable + unanimous unknowns</th>
+<td>7929.0</td>
+<td>13.0</td>
+<td>6.0</td>
+<td>829.0</td>
+<td>7.0</td>
+<td>0.007</td>
+<td>0.462</td>
+<td>0.014</td>
+<td>0.105</td>
+</tr>
+<tr>
+<th>natural answerable + verified synthetic</th>
+<td>8183.0</td>
+<td>267.0</td>
+<td>195.0</td>
+<td>829.0</td>
+<td>72.0</td>
+<td>0.190</td>
+<td>0.730</td>
+<td>0.302</td>
+<td>0.105</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>  flag rate on natural unknown     : 0.313  (N=67)
+  flag rate on unanimous unknown   : 0.462  (N=13)
+  flag rate on adversarial         : 0.667  (N=300)
+  flag rate on verified adversarial: 0.730  (N=267)
+  flag rate on answerable span     : 0.111  (N=6297)
+  flag rate on yes/no              : 0.082  (N=1619)
 </pre>
 </div>
 </div>
@@ -9076,7 +9443,7 @@ a task the architecture cannot do rather than ranking quality.</p>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=32bc80d3">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=24f2123b">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -9088,12 +9455,12 @@ against the <em>other three</em>, then average. The same protocol applied to eac
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=14d75e4d">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=60e26060">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [13]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [14]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">relevance_vector_multi</span><span class="p">(</span><span class="n">cands</span><span class="p">,</span> <span class="n">refs</span><span class="p">,</span> <span class="n">threshold</span><span class="o">=</span><span class="n">F1_REL_THRESHOLD</span><span class="p">):</span>
@@ -9194,7 +9561,7 @@ against the <em>other three</em>, then average. The same protocol applied to eac
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=5918de49">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=06b49d78">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -9203,17 +9570,18 @@ against the <em>other three</em>, then average. The same protocol applied to eac
 <h3 id="6.3-Yes/no-questions:-evidence-level-ranking">6.3 Yes/no questions: evidence-level ranking<a class="anchor-link" href="#6.3-Yes/no-questions:-evidence-level-ranking">¶</a></h3><p>A span extractor cannot output "yes"/"no", so §6 left the 1,619 yes/no questions out of the rank metrics. CoQA also marks the <strong>rationale</strong>, the
 passage evidence each human answer was based on. We can therefore still ask whether Pipeline A <em>finds the evidence</em> for a yes/no question: a candidate is
 <strong>evidence-relevant</strong> if at least half of its characters fall inside the gold rationale. The same criterion applied to span questions shows that it
-is comparable to the answer-level one. The last row combines answer-level relevance (span/unknown) and evidence-level relevance (yes/no), so <strong>every
-validation question</strong> is covered.</p>
+is comparable to the answer-level one. The fourth row combines answer-level relevance (span/unknown) and evidence-level relevance (yes/no), so <strong>every
+validation question</strong> is covered. The last row is the strict answer-level view of the same 7,983 questions: a yes/no question counts as a miss
+unless "yes"/"no" itself is in the list, which shows the full cost of the architecture's yes/no limit.</p>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=a4091f7d">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=53f2d877">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [14]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [15]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">evidence_relevance</span><span class="p">(</span><span class="n">cands</span><span class="p">,</span> <span class="n">r_start</span><span class="p">,</span> <span class="n">r_end</span><span class="p">):</span>
@@ -9232,9 +9600,12 @@ validation question</strong> is covered.</p>
     <span class="s2">"yes/no – evidence-level"</span><span class="p">:</span> <span class="n">mean_metrics</span><span class="p">(</span><span class="n">nat_all</span><span class="p">[</span><span class="n">nat_all</span><span class="o">.</span><span class="n">atype</span> <span class="o">==</span> <span class="s2">"yes/no"</span><span class="p">]</span><span class="o">.</span><span class="n">rels_ev</span><span class="o">.</span><span class="n">tolist</span><span class="p">()),</span>
     <span class="s2">"span – evidence-level (for comparison)"</span><span class="p">:</span> <span class="n">mean_metrics</span><span class="p">(</span><span class="n">nat_all</span><span class="p">[</span><span class="n">nat_all</span><span class="o">.</span><span class="n">atype</span> <span class="o">==</span> <span class="s2">"span"</span><span class="p">]</span><span class="o">.</span><span class="n">rels_ev</span><span class="o">.</span><span class="n">tolist</span><span class="p">()),</span>
     <span class="s2">"span – answer-level (§6)"</span><span class="p">:</span> <span class="n">mean_metrics</span><span class="p">(</span><span class="n">nat_all</span><span class="p">[</span><span class="n">nat_all</span><span class="o">.</span><span class="n">atype</span> <span class="o">==</span> <span class="s2">"span"</span><span class="p">]</span><span class="o">.</span><span class="n">rels</span><span class="o">.</span><span class="n">tolist</span><span class="p">()),</span>
-    <span class="s2">"ALL 7,983 natural questions (answer-level; evidence-level for yes/no)"</span><span class="p">:</span> <span class="n">mean_metrics</span><span class="p">(</span><span class="n">nat_all</span><span class="o">.</span><span class="n">rels_combined</span><span class="o">.</span><span class="n">tolist</span><span class="p">())})</span><span class="o">.</span><span class="n">T</span>
+    <span class="s2">"ALL 7,983 natural questions (answer-level; evidence-level for yes/no)"</span><span class="p">:</span> <span class="n">mean_metrics</span><span class="p">(</span><span class="n">nat_all</span><span class="o">.</span><span class="n">rels_combined</span><span class="o">.</span><span class="n">tolist</span><span class="p">()),</span>
+    <span class="s2">"ALL 7,983 natural questions (answer-level; yes/no counted as misses)"</span><span class="p">:</span> <span class="n">mean_metrics</span><span class="p">(</span><span class="n">nat_all</span><span class="o">.</span><span class="n">rels</span><span class="o">.</span><span class="n">tolist</span><span class="p">())})</span><span class="o">.</span><span class="n">T</span>
 <span class="n">ev_tbl</span><span class="p">[</span><span class="s2">"N"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ev_tbl</span><span class="p">[</span><span class="s2">"N"</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
 <span class="n">display</span><span class="p">(</span><span class="n">ev_tbl</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Top-1 answer over all </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">nat_all</span><span class="p">)</span><span class="si">}</span><span class="s2"> natural questions (yes/no included, so they count as failures): "</span>
+      <span class="sa">f</span><span class="s2">"EM = </span><span class="si">{</span><span class="n">nat_all</span><span class="o">.</span><span class="n">em</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">, F1 = </span><span class="si">{</span><span class="n">nat_all</span><span class="o">.</span><span class="n">f1</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -9315,15 +9686,32 @@ validation question</strong> is covered.</p>
 <td>0.5323</td>
 <td>7983</td>
 </tr>
+<tr>
+<th>ALL 7,983 natural questions (answer-level; yes/no counted as misses)</th>
+<td>0.4428</td>
+<td>0.5450</td>
+<td>0.5771</td>
+<td>0.6149</td>
+<td>0.5012</td>
+<td>0.4254</td>
+<td>7983</td>
+</tr>
 </tbody>
 </table>
 </div>
 </div>
 </div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>Top-1 answer over all 7983 natural questions (yes/no included, so they count as failures): EM = 0.311, F1 = 0.420
+</pre>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=245b45b3">
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=73e31313">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -9335,12 +9723,12 @@ tested with a <strong>paired</strong> bootstrap on the per-question difference b
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=552eaa34">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=cc93bbde">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [15]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [16]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">cluster_bootstrap</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">clusters</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">B</span><span class="o">=</span><span class="mi">2000</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">SEED</span><span class="p">):</span>
@@ -9369,8 +9757,17 @@ tested with a <strong>paired</strong> bootstrap on the per-question difference b
                         <span class="p">[</span><span class="n">reciprocal_rank</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="o">-</span> <span class="n">reciprocal_rank</span><span class="p">(</span><span class="n">b</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">rank_df</span><span class="o">.</span><span class="n">rels</span><span class="p">,</span> <span class="n">raw_rels</span><span class="p">)]])</span>
 <span class="n">dlo</span><span class="p">,</span> <span class="n">dhi</span> <span class="o">=</span> <span class="n">cluster_bootstrap</span><span class="p">(</span><span class="n">diff</span><span class="p">,</span> <span class="n">rank_df</span><span class="o">.</span><span class="n">cluster</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">d</span><span class="p">,</span> <span class="n">l</span><span class="p">,</span> <span class="n">h</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">([</span><span class="s2">"Recall@1"</span><span class="p">,</span> <span class="s2">"MRR"</span><span class="p">],</span> <span class="n">diff</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="n">dlo</span><span class="p">,</span> <span class="n">dhi</span><span class="p">):</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Calibration gain in </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">d</span><span class="si">:</span><span class="s2">+.4f</span><span class="si">}</span><span class="s2">  (95% CI </span><span class="si">{</span><span class="n">l</span><span class="si">:</span><span class="s2">+.4f</span><span class="si">}</span><span class="s2"> to </span><span class="si">{</span><span class="n">h</span><span class="si">:</span><span class="s2">+.4f</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
-<span class="n">ci</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="n">OUT</span> <span class="o">/</span> <span class="s2">"rank_metrics_bootstrap_ci.csv"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Calibration gain in </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">, all ranked questions: </span><span class="si">{</span><span class="n">d</span><span class="si">:</span><span class="s2">+.4f</span><span class="si">}</span><span class="s2">  (95% CI </span><span class="si">{</span><span class="n">l</span><span class="si">:</span><span class="s2">+.4f</span><span class="si">}</span><span class="s2"> to </span><span class="si">{</span><span class="n">h</span><span class="si">:</span><span class="s2">+.4f</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+<span class="n">nat_m</span> <span class="o">=</span> <span class="p">(</span><span class="n">rank_df</span><span class="o">.</span><span class="n">split</span> <span class="o">==</span> <span class="s2">"natural"</span><span class="p">)</span><span class="o">.</span><span class="n">values</span>
+<span class="n">dlo_n</span><span class="p">,</span> <span class="n">dhi_n</span> <span class="o">=</span> <span class="n">cluster_bootstrap</span><span class="p">(</span><span class="n">diff</span><span class="p">[</span><span class="n">nat_m</span><span class="p">],</span> <span class="n">rank_df</span><span class="o">.</span><span class="n">cluster</span><span class="p">[</span><span class="n">nat_m</span><span class="p">])</span>
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">d</span><span class="p">,</span> <span class="n">l</span><span class="p">,</span> <span class="n">h</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">([</span><span class="s2">"Recall@1"</span><span class="p">,</span> <span class="s2">"MRR"</span><span class="p">],</span> <span class="n">diff</span><span class="p">[</span><span class="n">nat_m</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="n">dlo_n</span><span class="p">,</span> <span class="n">dhi_n</span><span class="p">):</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Calibration gain in </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">, natural questions only: </span><span class="si">{</span><span class="n">d</span><span class="si">:</span><span class="s2">+.4f</span><span class="si">}</span><span class="s2">  (95% CI </span><span class="si">{</span><span class="n">l</span><span class="si">:</span><span class="s2">+.4f</span><span class="si">}</span><span class="s2"> to </span><span class="si">{</span><span class="n">h</span><span class="si">:</span><span class="s2">+.4f</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+<span class="n">lo_n</span><span class="p">,</span> <span class="n">hi_n</span> <span class="o">=</span> <span class="n">cluster_bootstrap</span><span class="p">(</span><span class="n">per_q</span><span class="p">[</span><span class="n">nat_m</span><span class="p">],</span> <span class="n">rank_df</span><span class="o">.</span><span class="n">cluster</span><span class="p">[</span><span class="n">nat_m</span><span class="p">])</span>
+<span class="n">ci_nat</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"estimate"</span><span class="p">:</span> <span class="n">per_q</span><span class="p">[</span><span class="n">nat_m</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span> <span class="s2">"95% CI low"</span><span class="p">:</span> <span class="n">lo_n</span><span class="p">,</span> <span class="s2">"95% CI high"</span><span class="p">:</span> <span class="n">hi_n</span><span class="p">},</span> <span class="n">index</span><span class="o">=</span><span class="n">ci</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
+<span class="n">ci_nat</span><span class="p">[</span><span class="s2">"± (half-width)"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">ci_nat</span><span class="p">[</span><span class="s2">"95% CI high"</span><span class="p">]</span> <span class="o">-</span> <span class="n">ci_nat</span><span class="p">[</span><span class="s2">"95% CI low"</span><span class="p">])</span> <span class="o">/</span> <span class="mi">2</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Natural questions only (no synthetic items):"</span><span class="p">)</span>
+<span class="n">display</span><span class="p">(</span><span class="n">ci_nat</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">))</span>
+<span class="n">pd</span><span class="o">.</span><span class="n">concat</span><span class="p">({</span><span class="s2">"all ranked"</span><span class="p">:</span> <span class="n">ci</span><span class="p">,</span> <span class="s2">"natural only"</span><span class="p">:</span> <span class="n">ci_nat</span><span class="p">})</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="n">OUT</span> <span class="o">/</span> <span class="s2">"rank_metrics_bootstrap_ci.csv"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -9458,15 +9855,93 @@ tested with a <strong>paired</strong> bootstrap on the per-question difference b
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Calibration gain in Recall@1: +0.0503  (95% CI +0.0437 to +0.0573)
-Calibration gain in MRR: +0.0246  (95% CI +0.0206 to +0.0283)
+<pre>Calibration gain in Recall@1, all ranked questions: +0.0503  (95% CI +0.0437 to +0.0573)
+Calibration gain in MRR, all ranked questions: +0.0246  (95% CI +0.0206 to +0.0283)
+Calibration gain in Recall@1, natural questions only: +0.0619  (95% CI +0.0554 to +0.0688)
+Calibration gain in MRR, natural questions only: +0.0338  (95% CI +0.0303 to +0.0374)
+Natural questions only (no synthetic items):
 </pre>
 </div>
 </div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
+<div>
+<style scoped="">
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>estimate</th>
+<th>95% CI low</th>
+<th>95% CI high</th>
+<th>± (half-width)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>Recall@1</th>
+<td>0.5548</td>
+<td>0.5391</td>
+<td>0.5710</td>
+<td>0.0160</td>
+</tr>
+<tr>
+<th>Recall@3</th>
+<td>0.6818</td>
+<td>0.6671</td>
+<td>0.6964</td>
+<td>0.0147</td>
+</tr>
+<tr>
+<th>Recall@5</th>
+<td>0.7203</td>
+<td>0.7064</td>
+<td>0.7342</td>
+<td>0.0139</td>
+</tr>
+<tr>
+<th>Recall@10</th>
+<td>0.7660</td>
+<td>0.7524</td>
+<td>0.7780</td>
+<td>0.0128</td>
+</tr>
+<tr>
+<th>MRR</th>
+<td>0.6269</td>
+<td>0.6125</td>
+<td>0.6410</td>
+<td>0.0142</td>
+</tr>
+<tr>
+<th>MAP</th>
+<td>0.5320</td>
+<td>0.5203</td>
+<td>0.5438</td>
+<td>0.0117</td>
+</tr>
+</tbody>
+</table>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=46e3467f">
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=f7b4de82">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -9476,12 +9951,12 @@ Calibration gain in MRR: +0.0246  (95% CI +0.0206 to +0.0283)
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=b9a2faef">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=07cb26f3">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [16]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [17]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">Ks</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">11</span><span class="p">))</span>
@@ -9626,7 +10101,7 @@ Calibration gain in MRR: +0.0246  (95% CI +0.0206 to +0.0283)
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=59c70f2a">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=a867f888">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -9636,12 +10111,12 @@ Calibration gain in MRR: +0.0246  (95% CI +0.0206 to +0.0283)
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=7b2068b1">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=269e6fd3">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [17]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [18]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">7</span><span class="p">,</span> <span class="mf">4.5</span><span class="p">))</span>
@@ -9747,7 +10222,129 @@ Calibration gain in MRR: +0.0246  (95% CI +0.0206 to +0.0283)
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=7005ef95">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=07c50674">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h3 id="7.2-Is-the-plateau-caused-by-a-lack-of-diversity?-(overlap-suppressed-Top-K)">7.2 Is the plateau caused by a lack of diversity? (overlap-suppressed Top-K)<a class="anchor-link" href="#7.2-Is-the-plateau-caused-by-a-lack-of-diversity?-(overlap-suppressed-Top-K)">¶</a></h3><p>Critical Analysis 1 (§9.2) argues that lower ranks are mostly nested variants of spans already listed. This is tested directly: the same candidates
+are re-ranked, but a span that overlaps a higher-ranked span in the passage is skipped, so each slot shows a <strong>different part of the passage</strong>.
+Rank 1 is unchanged, so only K ≥ 2 can move.</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=011935a9">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [19]:</div>
+<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="cm-editor cm-s-jupyter">
+<div class="highlight hl-ipython3"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">diversify</span><span class="p">(</span><span class="n">cands</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="n">NULL_ALPHA</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="n">TOP_K</span><span class="p">):</span>
+    <span class="n">out</span><span class="p">,</span> <span class="n">spans</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">rank_with_null_bias</span><span class="p">(</span><span class="n">cands</span><span class="p">,</span> <span class="n">alpha</span><span class="p">,</span> <span class="n">k</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">cands</span><span class="p">)):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">c</span><span class="p">[</span><span class="s2">"is_null"</span><span class="p">]</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span><span class="n">c</span><span class="p">[</span><span class="s2">"char_start"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">e</span> <span class="ow">and</span> <span class="n">s</span> <span class="o">&lt;</span> <span class="n">c</span><span class="p">[</span><span class="s2">"char_end"</span><span class="p">]</span> <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">spans</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">c</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">c</span><span class="p">[</span><span class="s2">"is_null"</span><span class="p">]:</span>
+            <span class="n">spans</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">c</span><span class="p">[</span><span class="s2">"char_start"</span><span class="p">],</span> <span class="n">c</span><span class="p">[</span><span class="s2">"char_end"</span><span class="p">]))</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="p">)</span> <span class="o">==</span> <span class="n">k</span><span class="p">:</span>
+            <span class="k">break</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+<span class="n">rels_div</span> <span class="o">=</span> <span class="p">[</span><span class="n">relevance_vector</span><span class="p">(</span><span class="n">diversify</span><span class="p">(</span><span class="n">c</span><span class="p">),</span> <span class="n">g</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span><span class="p">,</span> <span class="n">g</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">rank_df</span><span class="o">.</span><span class="n">cands_full</span><span class="p">,</span> <span class="n">rank_df</span><span class="o">.</span><span class="n">answer</span><span class="p">)]</span>
+<span class="n">curve_div</span> <span class="o">=</span> <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">([</span><span class="n">recall_at_k</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rels_div</span><span class="p">])</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">Ks</span><span class="p">]</span>
+<span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">7</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">Ks</span><span class="p">,</span> <span class="n">main</span><span class="p">,</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"standard Top-K (§7)"</span><span class="p">);</span> <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">Ks</span><span class="p">,</span> <span class="n">curve_div</span><span class="p">,</span> <span class="s2">"-s"</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"overlap-suppressed Top-K"</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">xlabel</span><span class="o">=</span><span class="s2">"K"</span><span class="p">,</span> <span class="n">ylabel</span><span class="o">=</span><span class="s2">"Recall@K"</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">"Recall@K with and without near-duplicate spans"</span><span class="p">,</span> <span class="n">xticks</span><span class="o">=</span><span class="n">Ks</span><span class="p">,</span> <span class="n">ylim</span><span class="o">=</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mi">1</span><span class="p">));</span> <span class="n">ax</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="n">alpha</span><span class="o">=</span><span class="mf">.3</span><span class="p">);</span> <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">();</span> <span class="n">plt</span><span class="o">.</span><span class="n">savefig</span><span class="p">(</span><span class="n">OUT</span> <span class="o">/</span> <span class="s2">"recall_at_k_diversified.png"</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">150</span><span class="p">);</span> <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+<span class="n">div_tbl</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s2">"standard"</span><span class="p">:</span> <span class="n">mean_metrics</span><span class="p">(</span><span class="n">rank_df</span><span class="o">.</span><span class="n">rels</span><span class="o">.</span><span class="n">tolist</span><span class="p">()),</span> <span class="s2">"overlap-suppressed"</span><span class="p">:</span> <span class="n">mean_metrics</span><span class="p">(</span><span class="n">rels_div</span><span class="p">)})</span><span class="o">.</span><span class="n">T</span>
+<span class="n">display</span><span class="p">(</span><span class="n">div_tbl</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Recall@K, overlap-suppressed: "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"K=</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">v</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">Ks</span><span class="p">,</span> <span class="n">curve_div</span><span class="p">)))</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
+<img alt="No description has been provided for this image" class="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAArIAAAGGCAYAAACHemKmAAAAOnRFWHRTb2Z0d2FyZQBNYXRwbG90bGliIHZlcnNpb24zLjExLjIsIGh0dHBzOi8vbWF0cGxvdGxpYi5vcmcvgI3uAAAAAAlwSFlzAAAPYQAAD2EBqD+naQAAbctJREFUeJzt3Qd4U1UbB/C3u3RCaQsUyt5DljJVhgNEUBEHCgIqoCAOwAHiJ+JChrhAUEFExQW4GQ5EEWUv2cqmUEYpHXSPfM//pDckadImpW2a3P/veUKbm+Tee+4NzZtz3/MeL4PBYBAiIiIiIjfj7eodICIiIiIqCQayREREROSWGMgSERERkVtiIEtEREREbomBLBERERG5JQayREREROSWGMgSERERkVtiIEtEREREbomBLBERERG5JQayRJchMjJSHn744WKXuTNn2+Pr6ytPPvmkuIM2bdpI7969y2z9nnzsPEXdunVl4MCB5bItnN8JEyYUu4yIHMdAliqsuLg48fLysriFh4fLtddeK19//bW4q9OnT8vzzz8vV111lUREREilSpWkQYMGcv/998sff/xh93UNGzZUgZe1devWSZUqVaRx48Zy9OhRKQ8hISEyZsyYctmWp6nIx64i7xs5Lzc3V/3dfO6553j4yGMxkKUK7/HHHxeDwSB5eXmybds2FbQNGDBAli5dKu7mvffek2bNmsm5c+fkjTfeUIHnhQsXZOXKldKyZUu59957Ve9QWlqaQ+v74Ycf5MYbb1SB8F9//aV6l0pbQkKCzJs3r9TXqwc8duRIsPnaa6/xQBGVEANZchve3t4qYFu0aJH6/Z133hF38sorr8iLL74ov/32m8ydO1euvvpqCQsLk8DAQNWbOn78eNm/f79cvHhRbr75ZsnKyipyfR999JHcfvvt0qVLF1mzZo1ERUWVW1uIiIgqAgay5HYqV66scg+RemDtww8/lCuvvFKCgoIkNDRU5T+iF9fawoULpWPHjupSKtaFgHDv3r2mx9E7qqUzIIetZs2a8sADD6i0gJJAysCrr74qq1evlrZt29p9HvZ52bJlqkd26tSpdp83ffp0lYqA/V6xYoV6XVHwvObNm1ssw+vRPqxLk5GRoQLrSZMm2czzRA8jXoP9mzNnjukYXX/99YW2+ffff0uHDh3U+vAFBOfGEY4eey2f1JHtpKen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rFmqBw+Xu8eNG6eCNEBAg3xKBJ2oz4qBS3ge7uN56BnEAKjVq1db1DvFwCjrnlxcXkcZLA16WjGwCbmc33//vRqxj/1Yv3696TnYFvJ2MYMVglNHtwWvvvqqag+qI2Db6OFEWoKterXWsH7zOqroeUUA+/LLL5tm00KZrccee6zQa9Hjif1GOS70kiKIRu+wPUiLQB6tee1X5CAjmEXVCGzTvNqDBoPb0Eb0FCMnFgGqVg4MOcI4JtYpGEgHwevszRSGlARUhdAGq1FhXoaSfG1zc/gGizcF/ggUVZC5tOCNi0so+I9oXTjak+m13Xpuu17bree2V+R2owcMgQTyC4sKXEo6sxc+PhHIYtCSo6kDnsBd2o0ea9SRxYAtR4Ll0mj34sWLVdmtt956S6UEaCkDCNzxJcRWoG0PSq/dfvvtqufb1YGsoQzOeVH/P52J09gjS0REVAQErZ0bGGdrIioKatviBlq935JCigR6bKloFevrMxEREVEpQC8fUgSQhkCeiz2yRERE5HGQD8uJBDwfe2SJiIiIyC0xkCUiIiIit8RAloiIiIjcEgNZIiIiInJLDGSJiIiIyC0xkCUiIiIit8RAloiIiExmzJghd955J49IBXXLLbeoaYTJiIEsERGRLUknRE7tsH9LPuGRxw3Tgp47d87Vu0F2YEpoTOFqbe/evVKrVq0ib++9916ZHNe4uDi1/vXr11tMX40peVu2bCl79uwps/PJCRGIiIhsBbGz24vkZhXxCRog8vBGkap1efzI5Ro1aiQbNmww3X/hhRdk3bp18uuvv5qWVa5cuUy2nZubKydPnpSsLOP/l5ycHLnvvvvk999/l1WrVqkZ1soKe2SJiIispZ8vOogVES88jueVgaVLl8q1114r9evXl+uuu05++eUX02MIVurUqSMJCQkWr5k3b5507NjRdB9BzM0336xmuMK6PvjgAzEYDBaBzpAhQ2TmzJnSpk0bad26tc19+eijj0w9es2aNZOBAwfKgQMHLJ6jrWv69OnSuXNnadq0qUyYMEEFNEU5evSoCniaN2+uXvf6669LXl6eegy9eePGjbN4/ttvv60urTuzXWeeY30scLzmzJkjnTp1kiZNmkj//v1ly5YtFvv0008/yQ033CCNGzeWm266SVavXu3QY+brxuNol/W609PT1XHA49dcc02RKQV+fn4Wva8hISHi6+trsQzB5t13363eE+3atZPXXnvNdLxh8+bN6nnY7969e6vtos2HDx8WR6WlpUm/fv1k06ZN6j2I41mW2CNLRET6gCAuJ92x5+ZmOP687DQRL6+in+cXVPxzCvzwww8yaNAgmTVrlvTo0UO++eYb6dOnjwoKEKh26NBBBWFfffWVjB492vS6BQsWSLdu3dTvv/32mwwYMEDluyIAQiAyatQoSU1NNQWHSUlJsnjxYnUJeNGiRRIdHW1zf5Ave/3115vSDnB5Gvf//fdfCQsLs1hX3759VbCFy9/Dhw+X7Oxs1Q57sG70JKIt6M3DT9zuueceSUxMVIGYOVxSx7o1jmzXmedYH4vx48er4BPHEV8eVqxYoY7x1q1bVVCPQBwB6JtvvqkC1mPHjqmA+aqrrlL7b+8xHDfzddetW1f1XOILh7ZuePjhh1Vw+f7776vAFK/B/dtuu02clZycrNZ/4403yrJly+T48eMyYsQI1XYEtIBzgGB35MiR6jxXr15dBfm9evWSf/75p9D5sIY2472BYPavv/6SGjVqSJkz6FBycjK+kqqf5SEvL88QHx+vfuqJXtut57brtd16bntFbndGRoZh79696qeSddFgmBzmmhu27aD27dsbHnnkEYtlt912m6Fv376m+2PHjjV06dLFdP/AgQPqc2379u3qfqdOnQyvvPKKxToWL15siI2NNd1//PHHDdWqVTNkZWVZPG/SpEmGbt262d2//Px8Q7169QxffvmlxbpCQ0MtPleXLl1qCAgIMFy4cMHuuvD4L7/8YrFMey8NGjTIMHToUIvHXnrpJUPHjh2d2q6jz7E+FnFxcQYfHx/Dnj17TO3Ozs423HnnnYZHH31ULVu5cqUhLCys0Psfzy3qMet1a8zXffToUYO3t7dh7dq1psdPnDhh8PX1NUydOtXuMdWgTS1atDDdx2tq1aql2qD59NNP1XFISkpS9//880/1Pvrqq69Mz8FxQzsWLlyo9t2WI0eOqNfheS1btjQkJiYanP7/WcI4jakFREREFQR6BHfv3q16zsx1795ddu7cabo/ePBg+fvvv+XIkSPqPnoTkYeIy7jIV8RlXfQEoqcPPYm1a9eWJ554Qk6cOGHKYwQMxPH39y9yn9AL+txzz6neYKwrNjZW9dqhN9Jcq1atTD20gJ5gbAs9t0X1yN5///3y4osvqh5nXOb29nYuNHFku448x/pY4Bhif9AbjuOIW4MGDVTP6cGDB9VzkBYQHh6uzg9SO7T1eXl5FfmY9bq1c2S+brwPAOkQGlz2r1evnpTEzp071bqQgqDBvuE4WKeKXH311abfcdyQarFr165it4F0BbTzjz/+kPLC1AIiItIHXN5/9pRjzz39j8iHvYt9Ws6QH8W3ZlsVnBS7bQcguEEgGhAQYLEc980DUAQMuPz82WefyaRJk9TPBx98UD2G1yMgfumll1SOrDXzYC0wMLDYfcJlZgStr7zyigq6sC/InzTfH+v1mt/H8/B68+AIl8wRHH/88ceyfPlyWblypQpoMzMzZcmSJSoIdFRR23XmOdbHAvuCoBppGng+clpxbHF5vVKlSqbBUwjwvvzyS5UmMHHiRPVlAukhRT1mvW5z2n5g37AtHx+fItvrKKwvODjYYpn2PnPkXCIVA5BmoFUhwJca80oFkydPlp9//lnuuusu+fzzz1V6S1ljIEtERPqAYNPf8oPcLt9Kjj8P63Qw/7U46C1Djxt6z2699VbT8u3bt6uBN+aQR4ueWOQkHjp0SN3XAiGsA8HGQw89dNn7hMAE+bdanizyH9Gza23fvn2mQA+0HmQMLELOqfmI+tDQUPUTXwCQu4obAkX00CIAR3CLnsAzZ85YbAN5ps5s15nnWEMPN74QIAjv2bOnRSBr/sUFva4I9nFDvil6bRHEIf/U3mPo3TZfty3IHUbwiN5SDFAD5DhrvfDOatKkiTqu5vC+0rZlDgE4emsBbUZpLwzggk8++cQU1NrKmX311VfV+xiDAvH+RFBblphaQEREVIE8+uijMnv2bFOQgRJGCB4wet0cAtf9+/fL008/rVIR0DumwTIM1kFvIAIm9PQiFeF///uf0/ujjWLHetCTOGbMGBVQWUPQOWXKFLUtDPpBDyQGJWHAD3oVzUfPI8DDOh555BFTcIoR+ufPn5eoqCh1/8orr1Q9mdqI+T///FP1PDuzXWeeY+2KK65QPc/YR60HEkE8BoNhQBogMJw7d67peGA76N1EG4p6zJF1Ix2ia9euanDexYsX1QC/p556Sh2nkhg5cqS67I/KDziXGPSG44BAE4O6zGE5zgWOF9I+sG8ITAFfSrTzaP06DY41emfvvfdeFbiXJQayRERE1oKqGuvEFsGAx/G8UobgBqWgcCkevZLomUX6gPVsW7jM36VLF1m7dq3KmTWHS/dvvPGGGuWO0e64zI2SU7gs7CwEY7j0j3VERESooMZWXVAEXQjKIiMjVbCDXjm81h5c5sZ6UAWgSpUqKsALCgpSI/sBxwCpEeiNrFq1qtp/W5eqHdmus/umQVCJ16JSBPYRuaw43sixBfSsIpcVXyKw/3gevnDgnBX1mPW6cWxjYmIs1g1IvUDAiW1jvxHEIsAtiXr16qkvNihxhveVFozaKumF3F1cAcDz5s+fL1988YU6985A6gjSUVBe7dNPP5Wy4oURX6IzSFzHt0GUojBP/i4r2jcfvAmdTWJ3Z3ptt57brtd267ntFbnd6D3EZVh8gDuSC2pzUoQi6sQagiIkN7hGoUvNpQU9cBcuXFBBnHWepAafY+jxq1atmsUgHnPoWcOlfOu8R7wWl42xfuvPSK3n0Ho9CD6RVxkfH68CZO0zFAPJMEjpxx9/VPuNHkQEX47CZXes21YbcB4RqiAvFW3FfW3fHNmuI8+xdyw0eAw9uQg4sY/W5xv7h8cR7DnzmLZunGcE2fbeRzj22DbeB5h1De9nLT3DHrQJxwrvDWuoQYwvDbiZw4A7BNIZGRlqG9gujhX2y1ZahQY9t3hP4LxY53djOVj3fhf1/9OZOI05skRERLZUjjXe7EE/UG5umR07BEz2artq8GGPW1HsBWf2XmcvcNDWg8AMAYu9mqLYb2eC2OJmnDIPchC82QvgHNmuvecUdwzRVrQZwZwtCO7sHeeiHjNfd1HMX1/ccx15byBodoT5OS+KljpiS1nXkq1YX5+JiIiIiBzEHlkiIiK6LBjcY6+30tXbddW+uaMOHTqoihQlSsVxEQayREREdFmKuzTvyu26at/ckb+/v90UgYqKqQVERERE5JYYyBIRkUfTYXEeIt38v2QgS0REHkkr5VTSAvJEVHa0/5f2ysY5ijmyRETkkVASCGWdUOcWUDOzNOu92puy1NOx3fo636V9zrEuBLH4f6nVxr0cDGSJiMhjaVNoasFsacIHMiaEwEQQegps2G59ne+yOucIYu1NcesMBrJEROSx8KGLguyYWACzOpUmfLBj5iMUja9os5qVJbZbX+e7LM450gkutye2QgWy//33n5w5c0bNp+zIbBP4Y4TXYEo7zDlc3DRtRESkb/jQLK0PTvMPd3wgo+amngIbtltf57uin3OX7g1yJPr06SNXXnmlPProoxIbGyszZ84s8jV//fWXNGnSRPr27SuPP/64qnf28ccfl9s+ExEREVHF4NJAdvLkybJnzx7Vu7p9+3ZZtmyZPPXUU/L333/bfH52drYMGDBAevXqJYcOHZLNmzfL119/LcOHD5f9+/eX+/4TERERkU4D2UWLFqkgFLlLgN7ZNm3ayEcffWTz+QcOHFApCA8++KAp2fi6665TPbn2XkNEREREnsllObInT56Uc+fOSbt27SyW4/6OHTtsvkbLnz127JhKR9DSExISEmTbtm12t5WVlaVumpSUFFPOB25lDdvQRvzpiV7bree267Xdem67Xtut57az3fo63644585sx2WB7IULF9TPiIgIi+UYEac9Zg0jT++991557LHH1Og5BLbz5s1TCcj2XgNTp06VKVOmFFqOQDozM1PK44QkJyerN0FFS5IuS3ptt57brtd267ntem23ntvOduvrfLvinKemplb8QNbf31/9zMjIsFiOHlbtMXvpCB9++KGsWbNGvXbYsGEqGI6Pj7f7mokTJ8q4ceMsemSRjhAVFSVhYWFSHm8ApEJge3p68+u13Xpuu17bree267Xdem47262v8+2Kc47qCBU+kEUgiYMRFxdnsRz369ata/d1mFVi5MiR6qZ5/vnnpXfv3nZfExAQoG7WsP3yejPiDVCe26so9NpuPbddr+3Wc9v12m49t53t1tf5Lu9z7sw2XHYmKlWqJNdcc418++23Fl3Jq1evlhtvvNG0bN++fbJhwwbT/YsXL1qsZ+XKlXL48GEZOnRoOe05EREREVUELp0Q4dVXX5UePXrI2LFjpXPnzjJnzhypWbOmqmSgef3111Ugu3v3bnV/+vTpKuDF61DF4JVXXlE9sldddZULW0JERERE5c2lfeNdunRRExwggRi5rwhm161bJ8HBwabnNG/eXC03rz3bqFEjWbhwoezdu1e++uoreeGFF1zUAiIiIiJyFZdPUYsyWhi8ZY/5IC3AFIOjR49WNyIiIiLSL/1lKxMRERGRR2AgS0RERERuiYEsEREREbklBrJERERE5JYYyBIRERGRW2IgS0RERERuiYEsEREREbklBrJERERE5JYYyBIRERGRW2IgS0RERERuiYEsEREREbklBrJERERE5JYYyBIRERGRW2IgS0RERERuiYEsEREREbklBrJERERE5JYYyBIRERGRW2IgS0RERERuiYEsEREREbklBrJERERE5JYYyBIRERGRW2IgS0RERERuiYEsEREREbklBrJERERE5JYYyBIRERGRW2IgS0RERERuiYEsEREREbklBrJERERE5JYYyBIRERGRW2IgS0RERERuiYEsEREREbklBrJERERE5JYYyBIRERGRW2IgS0RERERuiYEsEREREbklBrJERERE5JYYyBIRERGRW2IgS0RERERuiYEsEREREbklBrJERERE5JYYyBIRERGRW2IgS0RERERuiYEsEREREbklBrJERERE5JYYyBIRERGRW2IgS0RERERuiYEsEREREbklBrJERERE5JYYyBIRERGRW6oQgWxaWprExcVJXl6ew69JT0+XkydPSm5ubpnuGxERERFVTC4NZBG4PvLIIxIRESFXXHGFVK9eXb744osiX3P48GHp3r27VK1aVTp06CBhYWFqHQxoiYiIiPTFqUA2Pz+/2OccOXLE4fVNnz5dvvrqK9mxY4ckJibKK6+8IoMHD5bdu3fbfc3IkSNVAHz27FnVI7t+/XpZtGiRzJs3z+HtEhEREZHOAtlRo0YV+fixY8ekR48eDq9v7ty5Mnz4cGnWrJkpSK1fv768//77RQbKPXv2lNDQUHW/devW0qBBA6cCaCIiIiJyf77OPBm9p5GRkarn1NqJEydUEFu7dm2H1nXmzBn1ms6dO1ss79q1q2zZssXu68aPHy/Tpk1TaQV16tSRn3/+WU6fPq0CYiIiIiLSD6cC2R9//FFuuOEGFcyOHTvWtBwDtRDE1qhRQ1asWOHQuhISEtRP5Lqaw7r/+usvu6+77777ZO3atXL77ber1164cEFmzpxp6tW1JSsrS900KSkpplQJR9IlLhe2YTAYymVbFYle263ntuu13Xpuu17bree2s936Ot+uOOfObMepQBa9pUuXLpX+/furgBNB5alTp1QQi/srV66UkJAQh9bl7W3MasjJybFYnp2dLT4+PnZfd8stt6jXIkc2PDxc/vnnH+nWrZtq9KOPPmrzNVOnTpUpU6YUWn7u3DnJzMyUsoZ9S05OVm8Crd16oNd267ntem23ntuu13brue1st77OtyvOeWpqatkEstCnTx/58MMP5YEHHlBB54wZM6Ry5cry008/qQoCjqpVq5b6ibQAc7ivPWYtPj5efv/9d/nhhx9UEAuodjBgwABZvHix3UB24sSJMm7cOIse2djYWImKinJqny/nDeDl5aW2p6c3v17bree267Xdem67Xtut57az3fo6364454GBgWUXyMKgQYPk/PnzKi+1bdu2Kk9VCywdhcFa7du3VwHwwIED1TIExr/++qtF0Kn1miLwxGtwIJFOYA4VD4rafkBAgLpZw8korzcj9rs8t1dR6LXdem67Xtut57brtd16bjvbra/zXd7n3JltOBXIXnnllRb3/f395eLFiypv1lxRg7XMTZ48WeW6tmnTRg36mjVrllrnww8/bNGbumHDBlWSC2kLd955p0yaNEkFtahwgCD6u+++Uz2yRERERKQfTgWynTp1KvK+s/r16ydLliyRt99+W5XcatWqlRrIZT4ALDo62qISwkcffSRvvvmmuqFXGJULvv76a7n11lsva1+IiIiIyL14GZC5qzPIkUUqAhKXyytHFoPTEJTr6fKTXtut57brtd16brte263ntrPd+jrfrjjnzsRp3pfbsPIY9U9EREREVCqB7K5du9Sl/KCgIImIiJDGjRuryRKIiIiIiCpsIPvtt9+qElwYpIVJDdLT01WeK2q1FjWRARERERGRywJZTCmLigKoFDB06FDT5AetW7dWg7BefPFF06QFmzZtKtUdJSIiIiIqcdWC119/XUaNGqWmg7U1g1dwcLD6ibJYCxYskA4dOjizeiIiIiKisumRXbFihdx1113q99dee01NDbtmzRo12xZ+f/7559VjmPULExsQEREREVWIHlmkFqC3Fd544w1Zv369KsUACxcuVLN8PfLII9KkSROJi4srmz0mIiIiInK2RxZz32I6WMA0sRkZGabH8Lt2Pysry6l5comIiIio4snLN8iGw+fl5/2J6ifuu22PLKaSxfSzmJELU8UizeDpp58WzKkwY8YMtQzwnBYtWpTVPhMRERFRGVu1O16m/LBX4pO1OQOOSI3wQJncr7n0bllD3K5HdtCgQWpqWHjrrbdUQDtr1iyVZoDfsQxmz54t99xzT9nsMRERERGVeRA76tNtZkGs0enkTLUcj7tdIIuSW5guDL2vSB147rnnVO1Y3PA7ls2ZM0f+++8/GTFiRNntNRERERGVCaQPoCfWVhKBtgyPV4Q0A6dSC/z8/OS7776T3r17y44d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pYph8Z3idXy9pBgqydDsCRLd/Gp54+42EuTP00NERERkDyMlV8pMkfxPB4h33CZJMQTJfdkTpNO1N8ozvZqKtzenmyUiIiIqCgNZV8lMlpxF/cUvfqskG4JkaO6zck//W2Vgh9ou2yUiIiIid8JA1hUykiRz4a0SeHaHJBmCZaTX/+Sp+++Urg0jXbI7RERERO6IgWxZSTohkn5e8gwG2R2XJCfOJklsdGVpGeUrmd8+IcEpByXRECJPVnpRXn3gbmkYHVJmu0JERETkiRjIllUQO7u9SG6W+IhI64KbJlhEDAaROZUnyIwRg6VqSECZ7AYRERGRJ2MgWxbSz6sgtiheXiJPD+gqAQxiiYiIiErEu2Qvo6IgncARvj6sTEBERERUUgxky8Cekyml+jwiIiIiKoyBbBlITM8u1ecRERERUWEMZMtARJB/qT6PiIiIiApjIFsGWtQMK9XnEREREVFhDGTLgA9KEpTi84iIiIioMAayZSGoqohvMbVh8TieR0REREQlwjqyZaFyrMiYrbZn9qpV2dgTiyAWzyMiIiKiEmEgW1YQpFaOVTN7taqRL9XOnpXo6Gjx9mYnOBEREVFpYFRFRERERG6JgSwRERERuSUGskRERETklhjIEhEREZFbYiBLRERERG6JgSwRERERuSUGskRERETklhjIEhEREZFbYiBLRERERG6JgSwRERERuSUGskRERETklhjIEhEREZFbYiBLRERERG6JgSwRERERuSUGskRERETklhjIEhEREZFbYiBLRERERG6JgSwRERERuSUGskRERETklhjIEhEREZFbYiBLRERERG6JgSwRERERuSUGskRERETklhjIEhEREZFbYiBLRERERG7J19U7sHbtWpkzZ46cOXNGWrVqJc8++6zUqFHD7vOnT58uX3/9tcWyBg0ayOLFi8thb4mIiIioonBpILtmzRq58cYb5ZlnnpEhQ4bIO++8I127dpWdO3dKaGiozdccPnxYgoKC5NVXXzUtw30iIiIi0heXBrLPPfecDBgwQF5++WV1v0ePHqo39v3335fx48fbfV1ERIR06tSpHPeUiIiIiCoal+XIpqeny4YNG6Rfv34WPavXX3+9/Prrr0W+dvPmzdKzZ0/p37+/zJo1S7Kzs8thj4mIiIioInFZj+yJEyckPz9fYmJiLJbj/urVq+2+DsHu4MGDpVu3bnLy5EnVm7ts2TKVa+vj42PzNVlZWeqmSU5OVj+TkpLUPpQ1bCMlJUX8/f3F21s/4+v02m49t12v7dZz2/Xabj23ne3W1/l2xTnHtsBgMFTcQDYnJ0f9DAgIsFheqVIl02O2TJ061eI111xzjTRt2lSWLFkiAwcOtPuaKVOmFFpep06dy2gBEREREZWV1NRUCQ8Pr5iBLPJcITEx0WL5+fPnpWrVqnZfZx34NmzYUOrWrasGiNkLZCdOnCjjxo2z+GaB7WI7Xl5eUh7fLGJjY1UvdFhYmOiFXtut57brtd16brte263ntrPd+jrfrjjn6IlFEGt91b5CBbLYuerVq6t81759+5qWb9y4UfWyOio3N1cSEhIkODi4yODXOgCuXLmylDecfL29+fXcbj23Xa/t1nPb9dpuPbed7dafsHJ8rxfXE6txaZLHAw88IPPnz1e5roBc171796rl5mkBgwYNUr9jUNe0adNMg7sQxKJ0FwaOofoBEREREemHS8tvPf/88/Lff/+p9AB0WcfFxcns2bPlqquuMj3n0KFDKm0A/Pz85OLFi6o3F2W64uPjVc/qd999J82aNXNhS4iIiIhIV4EsLvd/9dVXcurUKTWzFwJa64kQMNMXgldAPutLL70k//vf/1QAXKVKFRXQlkee6+W2c/LkyYXSGzydXtut57brtd16brte263ntrPd+jrfFf2cexkcqW1ARERERFTB6KsQGhERERF5DAayREREROSWGMgSERERkVty6WAvT4dBbB988IH89NNPqjzY+PHjRQ8OHjwo7733nqo2gaoS/fr1UyXU9DCl388//yyfffaZHD9+XGrXrq1KyV177bWiJ48++qiqD/3mm29Kp06dxJN98803qiSgtb/++svulNmeZN++ffL222/L/v37VeWYSZMmSc2aNcWTYeKdo0ePFlretWtXef3118WTod0437t37xZfX19VYeixxx4rchIjT4BJlBYuXCgrVqyQCxcuqHaj9Kc2sZMn2bBhg8ybN0/9n3733XelXbt2hZ6zdu1amTNnjhqk36pVKzUoHwPvXYWBbBnBB/kdd9whQ4YMkaSkJDly5IjowT///CN33323DB8+XG688Ub1hw+zqmGiC5RW82T4j/3bb79J//79VYm4NWvWSM+ePVV95FtvvVX0AF/cfv/9d/VBh/e9p8MfctTBxhTZ5vQQxK5evVp9ScX/dZRSxJc3/L3Dck+GmSIzMjJM98+dOye33HKL3ZklPQVm3ezcubO0b99ennzySXUMXnzxRVX+cvv27RW+etDlGDlypKxcuVLVtcdETgj00EGxZcsWCQwMFE8xadIk+fXXX+X222+XRYsWqdm8rOFzDZ/tCOTx//2dd95RX+LQcWVddarcoGoBlb60tDRDTk6O+r1jx46GRx55RBeHOT093ZCbm2uxbMGCBQYfHx/1mKefc2s9e/Y0DBo0yKAHe/bsMcTExBg2btyISiiGlStXGjzd3LlzDQ0aNDDoTXZ2tqFWrVqGhx9+2GJ5RkaGQW9mzpxpCAgIMCQkJBg82fLly9X/69OnT5uWrVmzRi07dOiQwVMlJiaqNn7xxRemZVlZWYaoqCj1/9+TJCUlqZ8nTpxQbcb5tdalSxfD3XffbfG5FxYWpv4fuIrnX+t1kaCgIHXpRW8qVapUqDcqJCREXZrJyckRTz/n1r11Bw4ckNatW4uny8zMVD3xuLSKlAo9OXv2rPTq1Uv69Okjzz33nCQmJoqnQ687JrAZPXq0xXJP6p1y1Icffqh6sDz98nrLli1VDdG///7btGzdunUqlQRXoDxVQkKC+mneRn9/f4mKilKpZJ4kvJgpYTGLKlIPcCXG/HPv+uuvVz25rsJAlsoUgtcZM2aoS+x6mIs8Ly9P5YW2bdtWGjRooHJkcRnO0z3xxBPSpk0bj7+8ag1532gz8oJxrpFacsUVV6jLsJ4MU4kjaMV04XfddZf6IMN7AMGtnqxfv14dixEjRoinwxdUvL+RE9uiRQv19w0pNciX9OQvMPXr15datWqpcR+5ublqGdJnkENqK1fak504cUJ1Sll/ccH9Y8eOuWy/9NdlSOUGc23gDzxy55AjqwfojcYgp7S0NPXHDj2UHTt2lJtvvlk8FXKAMaBRm0paT4YOHary5zQ33XSTNG7cWH15e+2118STe+DxgYYcOfRCY9ALcuCRP7lr1y6Jjo4WPViwYIGakbJ79+7i6ZDzPmrUKHWFacyYMSpH9pVXXlGB7ffff++xg3nxNx0B++DBg1VAq/W84yqM3r645RRcVbWe3QtXYl15xZWBLJVZEIvLjhjliW/xdevW1c2R1kbqX3fddWogCEZ0enIg+9FHH6meCgwAAO0P2tixY9X5xyhnT2X9Bz04OFgNiPH0oB6BK3pjp0+fbnpvY/BLtWrV5IsvvlDBjafD1OlffvmlCuQ9eaCTedCudUpoPbC48lSvXj1ZtWqVSq3x5L/p//77r+p1RCcFKnRggJ+nV+iwplVpsE6fwhUoV6bWMJClMvHII4/I0qVLVRCL3Cq9QkkSLcfKU82cOVOVpNHgjxyCm4ceekj1WujN6dOn1chmT3bllVeqn+aXGNErg3J75u8FT4YgFj3Tw4YNEz3A/2sEMuZpBPj7hiBeD3nh6HFG0A4Yzf/HH3+oqg16EhMTo/62oSpT3759Tcvx5eaaa65x2X555rUAcinkC+JSDIJY1JjTC1xaRQ+seT1dlDDB5WZP1qRJE9Vjod20uoNNmzZVPReebNasWRaBG2pNooasp+cKoycOtTTnzp2rUgwAl5dxqRVXIvQAPZTolUMvtB6gxx1lJH/44QfTMpRewqBmPdSLRpk9yMrKUlcbMdhLD7nR1jAWYP78+abjgdQy5IljuauwR7aMIH+oR48e6vc9e/aopHDUnEOC/OLFi8VTIXhFQIdcIuv/5J988ok0atRIPBU+0JAPiz/s+PaOy3CYCOKNN95w9a5RGalSpYoa3IXKHKmpqaqHDsEdakjroUcSo/Xxfx2jnTEBDNJIrr76atHDRBAY6IXaonqBqysvvfSS+pIWGxur3utIr9DyhD0Zep6RB43eaARw+IKOUfouq5taRpYvX67OMdKGAAE7BmmjVjRugJrR//33nzrneB/gyys+8/HF1lW8UIPLZVv3YOil2LRpU6HlKFWBDz5PlZycrP7I24J2W5eo8jT474ReC/whqFOnjrrcqjfIkd26dav6Y19cORdP+b+O3nc/Pz81slsPkyGYw4cazjm+pFvnDHtyybXDhw9Lhw4dPHaQU1GdNPgbh/c7xj7gpx7g/zk+2xDYIYDzROfOnZNDhw4VWo4vq7iZwxdXlJhEQOvqgJ6BLBERERG5JX19lSQiIiIij8FAloiIiIjcEgNZIiIiInJLDGSJiIiIyC0xkCUiIiIit8RAloiIiIjcEgNZIiIiInJLDGSJiNwQZhj64osv1GQE5nbs2KGWJyQkuGzfiIjKCwNZIiI3tHnzZrnnnnskLS3NtOz777+Xzp07qxmIIiMjXbp/RETlwbdctkJERGXqo48+kpEjR8qsWbNkzJgxPNpEpAvskSUicnOvv/66PPTQQ7Jo0SIGsUSkK+yRJSJyY5MmTVK9sd9++63cdNNNrt4dIqJyxR5ZIiI39t5778mtt97KIJaIdImBLBGRG0Nv7Ndffy1jx4519a4QEZU7phYQEbmxvn37qrSC/v37S15enrz99tuu3iUionLDQJaIyM317t1bld5CikFubq7MmTNHvLy8XL1bRERljoEsEZEHuOGGG2T58uXSr18/1TM7b948BrNE5PGYI0tE5IZq1aold999t/j7+5uW9ejRQ1auXCnJycmyYsUKl+4fEVF58DIYDIZy2RIRERERUSlijywRERERuSUGskRERETklhjIEhEREZFbYiBLRERERG6JgSwRERERuSUGskRERETklhjIEhEREZFbYiBLRERERG6JgSwRERERuSUGskRERETklhjIEhEREZFbYiBLREREROKO/g84fCbZGd00AQAAAABJRU5ErkJggg=="/>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
+<div>
+<style scoped="">
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>Recall@1</th>
+<th>Recall@3</th>
+<th>Recall@5</th>
+<th>Recall@10</th>
+<th>MRR</th>
+<th>MAP</th>
+<th>N</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>standard</th>
+<td>0.5599</td>
+<td>0.6850</td>
+<td>0.7233</td>
+<td>0.7694</td>
+<td>0.6311</td>
+<td>0.5405</td>
+<td>6664.0</td>
+</tr>
+<tr>
+<th>overlap-suppressed</th>
+<td>0.5599</td>
+<td>0.6997</td>
+<td>0.7407</td>
+<td>0.7632</td>
+<td>0.6362</td>
+<td>0.6275</td>
+<td>6664.0</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>Recall@K, overlap-suppressed: K=1: 0.560, K=2: 0.661, K=3: 0.700, K=4: 0.725, K=5: 0.741, K=6: 0.752, K=7: 0.759, K=8: 0.762, K=9: 0.763, K=10: 0.763
+</pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=7bf6fe06">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -9759,12 +10356,12 @@ profile with correctly ranked questions.</p>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=2dc96962">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=4dbe1777">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [18]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [20]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">ans</span> <span class="o">=</span> <span class="n">rank_df</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
@@ -9780,7 +10377,7 @@ profile with correctly ranked questions.</p>
     <span class="k">if</span> <span class="n">k</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span> <span class="k">return</span> <span class="s2">"rank 2 (R@1=0, RR=0.5)"</span>
     <span class="k">return</span> <span class="s2">"rank 3-10 (R@1=0, RR&lt;0.5)"</span>
 <span class="n">ans</span><span class="p">[</span><span class="s2">"bucket"</span><span class="p">]</span> <span class="o">=</span> <span class="n">ans</span><span class="o">.</span><span class="n">first_rel_rank</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">bucket</span><span class="p">)</span>
-<span class="c1"># share of *span* questions whose gold answer is not a verbatim passage span (NaN for unknown questions)</span>
+<span class="c1"># 1 if a span gold answer is not verbatim in the passage</span>
 <span class="n">ans</span><span class="p">[</span><span class="s2">"abstractive"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">ans</span><span class="o">.</span><span class="n">atype</span> <span class="o">==</span> <span class="s2">"span"</span><span class="p">,</span> <span class="p">(</span><span class="o">~</span><span class="n">ans</span><span class="o">.</span><span class="n">verbatim</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">bool</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
 
 <span class="n">prof</span> <span class="o">=</span> <span class="n">ans</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s2">"bucket"</span><span class="p">)</span><span class="o">.</span><span class="n">agg</span><span class="p">(</span><span class="n">N</span><span class="o">=</span><span class="p">(</span><span class="s2">"rr"</span><span class="p">,</span> <span class="s2">"size"</span><span class="p">),</span> <span class="n">share</span><span class="o">=</span><span class="p">(</span><span class="s2">"rr"</span><span class="p">,</span> <span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">ans</span><span class="p">)),</span> <span class="n">mean_top1_conf</span><span class="o">=</span><span class="p">(</span><span class="s2">"p1"</span><span class="p">,</span> <span class="s2">"mean"</span><span class="p">),</span>
@@ -9807,7 +10404,7 @@ profile with correctly ranked questions.</p>
 <span class="n">et</span><span class="p">[</span><span class="s2">"mean_conf_of_correct(rank2)"</span><span class="p">]</span> <span class="o">=</span> <span class="n">near</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s2">"error_type"</span><span class="p">)</span><span class="o">.</span><span class="n">p_correct</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
 <span class="n">display</span><span class="p">(</span><span class="n">et</span><span class="p">)</span>
 
-<span class="c1"># same diagnosis for the *uncalibrated* model: how many near-misses are caused by the null head?</span>
+<span class="c1"># near-misses of the uncalibrated model</span>
 <span class="n">raw_near</span> <span class="o">=</span> <span class="n">ans</span><span class="p">[[</span><span class="mi">1</span> <span class="ow">in</span> <span class="n">r</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span> <span class="ow">and</span> <span class="n">r</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="p">(</span><span class="n">relevance_vector</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="n">g</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span><span class="p">,</span> <span class="n">g</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">ans</span><span class="o">.</span><span class="n">candidates_raw</span><span class="p">,</span> <span class="n">ans</span><span class="o">.</span><span class="n">answer</span><span class="p">))]]</span>
 <span class="n">raw_null_top</span> <span class="o">=</span> <span class="n">raw_near</span><span class="o">.</span><span class="n">candidates_raw</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="k">lambda</span> <span class="n">c</span><span class="p">:</span> <span class="n">c</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"is_null"</span><span class="p">])</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Uncalibrated model: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">raw_near</span><span class="p">)</span><span class="si">}</span><span class="s2"> rank-2 near-misses (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">raw_near</span><span class="p">)</span><span class="o">/</span><span class="nb">len</span><span class="p">(</span><span class="n">ans</span><span class="p">)</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2">), "</span>
@@ -10183,7 +10780,7 @@ Calibrated model  : 580 rank-2 near-misses (8.7%).
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=d70f2f78">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=2544e4fa">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -10194,12 +10791,12 @@ right evidence but mis-orders it.</p>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=0d553f95">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=05532c69">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [19]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [21]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">qword</span><span class="p">(</span><span class="n">q</span><span class="p">):</span>
@@ -10420,7 +11017,7 @@ right evidence but mis-orders it.</p>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=852fc17b">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=9e2c39b5">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -10430,12 +11027,12 @@ right evidence but mis-orders it.</p>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=25d74e61">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=3c52605c">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [20]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [22]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">ece</span><span class="p">(</span><span class="n">conf</span><span class="p">,</span> <span class="n">correct</span><span class="p">,</span> <span class="n">n_bins</span><span class="o">=</span><span class="mi">10</span><span class="p">):</span>
@@ -10510,7 +11107,7 @@ Overall accuracy@1 = 0.5599, mean top-1 confidence = 0.3088
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=e5b074c9">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=7fb726db">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -10520,12 +11117,12 @@ Overall accuracy@1 = 0.5599, mean top-1 confidence = 0.3088
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=d6641f4b">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=e60db6d4">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [21]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [23]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">CUSTOM_PASSAGE</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"The Riverside Public Library opened in 1932 in a small brick building on Mill Street. It was founded by "</span>
@@ -10621,7 +11218,7 @@ Q: Who won the chess tournament in 2019?
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=f43e0472">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=c768cf96">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -10650,6 +11247,15 @@ Q: Who won the chess tournament in 2019?
 <td><strong>0.541</strong></td>
 </tr>
 <tr>
+<td>natural questions only, span + unknown (6,364)</td>
+<td>0.555</td>
+<td>0.682</td>
+<td>0.720</td>
+<td>0.766</td>
+<td>0.627</td>
+<td>0.532</td>
+</tr>
+<tr>
 <td>natural span answers (6,297)</td>
 <td>0.557</td>
 <td>0.685</td>
@@ -10676,30 +11282,67 @@ Q: Who won the chess tournament in 2019?
 <td>0.721</td>
 <td>0.721</td>
 </tr>
+<tr>
+<td>adversarial, verified by the label audit (267)</td>
+<td>0.730</td>
+<td>0.809</td>
+<td>0.839</td>
+<td>0.895</td>
+<td>0.780</td>
+<td>0.780</td>
+</tr>
+<tr>
+<td><strong>all 7,983 natural questions, yes/no counted as misses</strong></td>
+<td>0.443</td>
+<td>0.545</td>
+<td>0.577</td>
+<td>0.615</td>
+<td>0.501</td>
+<td>0.425</td>
+</tr>
 </tbody>
 </table>
+<p>The 300 synthetic questions are 4.5 % of the ranked set, so the natural-only row is within 0.5 pp of the headline row. The last row is the strict
+answer-level view of every validation question: the 1,619 yes/no questions (20 % of CoQA) count as failures.</p>
 <ul>
-<li><strong>History ablation (train split).</strong> Prepending gold history <em>hurts</em> this SQuAD-trained reader: MRR falls from 0.583 at H=0 to 0.384 at H=3.
-The model was never trained on dialogue-formatted queries, and the extra Q/A text pulls attention toward spans that answered <em>earlier</em> turns. <strong>H = 0</strong> was used.</li>
-<li><strong>Null calibration.</strong> A single scalar on the no-answer score, α = 0.02 tuned on the train split, raised Recall@1 from 0.510 to 0.560 and MRR from 0.607 to 0.631.
-The answerable-question abstention rate fell from 28 % to 11 %.</li>
-<li><strong>Classic QA scores.</strong> On span questions, top-1 EM is 0.390 and F1 is 0.527. The 1,619 <em>yes/no</em> questions (20 % of CoQA) score F1 ≈ 0: a span
-extractor cannot produce "yes"/"no". This is a structural limit of Pipeline A that Pipeline B does not have.</li>
+<li><strong>Pipeline A is a single-turn reader.</strong> On the train split, prepending gold history <em>hurts</em> this SQuAD-trained model: MRR falls from 0.583 at H=0 to
+0.384 at H=3. The model was never trained on dialogue-formatted queries, and the extra Q/A text pulls attention toward spans that answered <em>earlier</em>
+turns. <strong>H = 0</strong> was used, so each question is answered on its own and follow-ups like "<em>Where did she live?</em>" get no help from earlier turns. Since no
+history is used, the scores would be the same with the system's own earlier answers. The conversational side of CoQA is handled in Pipeline B.</li>
+<li><strong>Null calibration, and whether it depends on the synthetic questions.</strong> A single scalar on the no-answer score, α = 0.02 tuned on the train split,
+raised Recall@1 from 0.510 to 0.560 and MRR from 0.607 to 0.631, and cut the abstention rate on answerable questions from 28 % to 10.5 %. The gain
+is <strong>larger on natural questions alone</strong>: +6.2 pp Recall@1 (95 % CI +5.5 to +6.9) and +3.4 pp MRR (CI +3.0 to +3.7). Re-tuning α without the
+audit-rejected synthetic items gives 0.013, and on natural train questions alone 0.0013. All three values sit on the flat top of the calibration
+curve (train top-1 F1 within 0.5 pp of the best), so the choice is not an artefact of the synthetic set.</li>
+<li><strong>The synthetic labels were audited (§1.1).</strong> An LLM judge, told to be lenient, found that 33 of the 300 synthetic questions (11 %) <em>are</em> answerable
+in their foreign story ("<em>where'd they go?</em>" → "<em>Virginia</em>"). On the 267 verified items Recall@1 is 0.730, against 0.667 on all 300: the unverified
+items were mostly cases where the reader rightly found an answer. On the train side, 106 of 113 items passed.</li>
+<li><strong>The no-answer flag on natural data is weak (§6.1).</strong> With the synthetic items, flag precision is 0.210, recall 0.602 and F1 0.312. <strong>On natural CoQA
+alone, precision is 0.025, recall 0.313 and F1 0.046</strong>: the flag fires on 10.5 % of the 7,916 answerable questions (829 false alarms) and catches
+21 of 67 unknowns. Precision is low mostly because natural unknowns are rare (0.8 %): even a flag with the same recall and abstention rate would have
+low precision at that base rate. The base-rate-free measures are the abstention rate on answerable questions (10.5 %) and the recall on unknowns
+(31 % on all 67; 46 %, 6 of 13, on the unknowns all four annotators agree on). In deployment, the <code>&lt;NO ANSWER&gt;</code> flag on its own is not reliable;
+the ranked list, where <code>&lt;NO ANSWER&gt;</code> sits next to the best spans, is the more useful output.</li>
+<li><strong>Classic QA scores.</strong> On span questions, top-1 EM is 0.390 and F1 is 0.527. The 1,619 <em>yes/no</em> questions score F1 ≈ 0: a span extractor cannot
+produce "yes"/"no". Over all 7,983 natural questions top-1 F1 is therefore only 0.420. This is a structural limit of Pipeline A that Pipeline B does not have.</li>
 <li><strong>Four human references (§6.2).</strong> Scoring against all four CoQA annotators raises every metric by 7–8 pp: Recall@1 goes from 0.560 to 0.639 and
 MRR from 0.631 to 0.705. Part of the apparent error was a single, strict reference. Under the official 4-reference protocol, top-1 F1 on span
 questions is 0.608, against a human agreement ceiling of 0.884.</li>
 <li><strong>Yes/no questions at evidence level (§6.3).</strong> Pipeline A ranks the gold rationale first for 50.8 % of yes/no questions (MRR 0.587), close to its
-evidence-level score on span questions (0.588). It finds the evidence; it just cannot say "yes" or "no". Across all 7,983 validation questions
-the combined Recall@1 is 0.545 and MRR 0.619.</li>
+evidence-level score on span questions (0.588). It finds the evidence; it just cannot say "yes" or "no". Combining answer level (span/unknown) and
+evidence level (yes/no), Recall@1 over all 7,983 questions is 0.545 and MRR 0.619; counting yes/no as misses instead, 0.443 and 0.501.</li>
 <li><strong>The low natural-unknown scores partly reflect the labels.</strong> For 81 % of the 67 questions labelled <code>unknown</code>, at least one of the other three
 annotators <em>did</em> give an answer (§1.2), so many of these "unanswerable" questions are contested.</li>
-<li><strong>Uncertainty (§6.4).</strong> Story-clustered bootstrap 95 % confidence intervals are about ±1.5 pp: Recall@1 0.545–0.575, MRR 0.618–0.644, MAP 0.530–0.552.
-The calibration gain is significant: +5.0 pp Recall@1 (95 % CI +4.4 to +5.7) and +2.5 pp MRR (95 % CI +2.1 to +2.8).</li>
+<li><strong>Uncertainty (§6.4).</strong> Story-clustered bootstrap 95 % confidence intervals are about ±1.5 pp: Recall@1 0.545–0.575, MRR 0.618–0.644, MAP 0.530–0.552
+(natural only: Recall@1 0.539–0.571, MRR 0.613–0.641). The calibration gain is significant: +5.0 pp Recall@1 (95 % CI +4.4 to +5.7) and +2.5 pp MRR (+2.1 to +2.8).</li>
 <li><strong>Metric bias, relevance threshold.</strong> The relevance threshold moves the absolute numbers a lot: Recall@1 is 0.597 at F1 ≥ 0.3 and 0.402 at exact match.
-The <em>shape</em> of the curve barely changes, though: Recall@3/Recall@10 is 0.89 at F1 ≥ 0.5 and 0.85 at EM. Conclusions about K hold, but scores from different papers are
-comparable only under the same matching rule. <strong>MAP &lt; MRR</strong> because AP averages precision over <em>every</em> relevant near-duplicate
-("<em>the yard</em>", "<em>in the yard</em>", "<em>play in the yard</em>"). MAP therefore rewards a list padded with paraphrases of one answer.
-For unanswerable questions there is exactly one relevant candidate (<code>&lt;NO ANSWER&gt;</code>), so MAP = MRR, as the table shows.</li>
+The <em>shape</em> of the curve barely changes, though: Recall@3/Recall@10 is 0.89 at F1 ≥ 0.5 and 0.85 at EM. Conclusions about K hold, but scores from different
+papers are comparable only under the same matching rule.</li>
+<li><strong>Metric bias, near-duplicate answers.</strong> <strong>MAP &lt; MRR</strong> because the list often holds several overlapping variants of the gold answer ("<em>the yard</em>",
+"<em>in the yard</em>", "<em>play in the yard</em>") and AP averages precision over all of them. Variants that appear <em>below</em> unrelated candidates have low P@k and
+pull AP down. Counting each distinct answer once raises MAP from 0.541 to <strong>0.621</strong>, close to MRR (0.631). On this data, MAP is therefore <em>not</em>
+inflated by near-duplicates; it is depressed by them, and it mostly measures how scattered the answer variants are. For unanswerable questions there
+is exactly one relevant candidate (<code>&lt;NO ANSWER&gt;</code>), so MAP = MRR, as the table shows.</li>
 </ul>
 <h3 id="9.2-Critical-Analysis-1:-the-point-of-diminishing-returns">9.2 Critical Analysis 1: the point of diminishing returns<a class="anchor-link" href="#9.2-Critical-Analysis-1:-the-point-of-diminishing-returns">¶</a></h3><p>Recall@K rises from <strong>0.560 (K=1)</strong> to <strong>0.647 (K=2, +8.7 pp)</strong> and <strong>0.685 (K=3, +3.8 pp)</strong>. After that each extra candidate
 adds 2.3, 1.5, 1.3 pp, and from K = 7 onward <strong>less than 1 pp</strong>: K=10 adds only 0.5 pp. By <strong>K = 3</strong> the list already reaches <strong>89 %</strong> of
@@ -10708,9 +11351,12 @@ the Recall@10 ceiling, and the Kneedle algorithm also places the knee at <strong
 downstream re-ranker or reader is cheap, since it adds about 4 pp for 2 more candidates. Beyond K = 5, each additional candidate buys under 1.5 pp while
 adding noise for the user or the reader. The curve saturates at 0.77, not 1.0, for two reasons:</p>
 <ol>
-<li><strong>Lack of diversity in the candidate pool.</strong> Lower ranks are mostly nested or overlapping versions of spans already listed
-("<em>in the yard</em>" → "<em>the yard</em>" → "<em>to play in the yard</em>"), so a larger K re-samples the same evidence.</li>
-<li><strong>Unreachable answers.</strong> 37 % of questions that are still missed at K = 10 have an <em>abstractive</em> gold answer that is not a verbatim
+<li><strong>Lack of diversity in the candidate pool.</strong> Lower ranks are often nested or overlapping versions of spans already listed
+("<em>in the yard</em>" → "<em>the yard</em>" → "<em>to play in the yard</em>"), so a larger K re-samples the same evidence. §7.2 tests this: skipping spans
+that overlap a higher-ranked one raises Recall@3 from 0.685 to 0.700 and Recall@5 from 0.723 to 0.741, so the knee is reached slightly
+earlier (91.7 % of Recall@10 by K = 3). It does <strong>not</strong> lift the ceiling: Recall@10 stays at 0.763–0.769. Diversity explains part of the
+slow climb, but not the plateau.</li>
+<li><strong>Unreachable answers, the main cause of the plateau.</strong> 37 % of questions that are still missed at K = 10 have an <em>abstractive</em> gold answer that is not a verbatim
 passage span, against only 7 % of questions answered correctly at rank 1. No value of K can retrieve a string that is not in the passage. Fixing
 these needs a different architecture, such as Pipeline B, not a larger K.</li>
 </ol>
@@ -10742,12 +11388,12 @@ Neither the raw nor the renormalised score should be read as a probability of co
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=6dbaf089">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=aef6c738">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [22]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [24]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="n">summary</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="n">OUT</span> <span class="o">/</span> <span class="s2">"rank_metrics_summary.csv"</span><span class="p">)</span>
@@ -10768,8 +11414,10 @@ Neither the raw nor the renormalised score should be read as a probability of co
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
 <pre>Artifacts written to C:\Users\singh\OneDrive\Documents\BITS WILP\Sem 3\NLP Applications\NLP Assign 1\submission\outputs\partA
+   adversarial_label_audit.csv
    calibration_reliability.png
    confidence_by_bucket.png
+   llm_cache.jsonl
    low_recall1_high_mrr_cases.csv
    no_answer_flag_tradeoff.png
    null_bias_calibration.png
@@ -10778,6 +11426,7 @@ Neither the raw nor the renormalised score should be read as a probability of co
    rank_metrics_summary.csv
    recall_at_k.png
    recall_at_k_curve.csv
+   recall_at_k_diversified.png
    recall_at_k_threshold_sensitivity.png
 </pre>
 </div>

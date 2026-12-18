@@ -18,6 +18,9 @@
 #
 # * **Conversational input.** CoQA questions are context-dependent ("*Where did **she** live?*"), so the query is the
 #   last *H* gold question/answer turns followed by the current question. *H* is chosen by an ablation on the **train** split, so no validation data is used to pick it.
+#   **The ablation picks H = 0** (§4): history text hurts this SQuAD-trained reader. The final Pipeline A is therefore a **single-turn** reader that
+#   answers each question on its own; it does not resolve "*she*" or "*and then?*" from earlier turns. Because it uses no history, its scores are the same
+#   whether earlier answers are gold or its own. The conversational part of CoQA is left to Pipeline B.
 # * **Candidate scoring.** For each window, start and end logits are soft-maxed over the context tokens plus `[CLS]`.
 #   A span's confidence is $P(\text{span}) = p_{start}(i)\,p_{end}(j)$ and the no-answer confidence is $p_{start}(0)\,p_{end}(0)$.
 #   Spans with the same normalised text are de-duplicated, keeping the maximum score.
@@ -32,14 +35,13 @@ os.environ["HF_HUB_VERBOSITY"] = "error"
 os.environ["TRANSFORMERS_VERBOSITY"] = "error"
 import warnings
 warnings.filterwarnings("ignore")
-import re, json, math, string, random, time, warnings
-from collections import Counter, defaultdict
+import re, json, math, string, random, time
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import torch
-import matplotlib
 import matplotlib.pyplot as plt
 from datasets import load_dataset
 from transformers import AutoTokenizer, AutoModelForQuestionAnswering
@@ -129,13 +131,69 @@ adv_df["refs"] = [["unknown"]] * len(adv_df)
 adv_df[["source", "question", "answer"]].head(5)
 
 # %% [markdown]
+# **Are the synthetic questions really unanswerable? (label audit)** Pairing a question with a foreign story does not guarantee that the story lacks an
+# answer: a generic question such as "*Where did they go?*" may still be answerable there. Every adversarial item is therefore checked by an LLM judge
+# (`qwen3.5:9b` through a local Ollama server, temperature 0, cached in `outputs/partA/llm_cache.jsonl`). The judge is told to be **lenient**: it may resolve
+# pronouns to the passage's main characters and must mark the question ANSWERABLE whenever the passage states a specific answer. Items it marks
+# answerable are kept in the set but reported separately; §6 gives results on the **verified** items as well.
+
+# %%
+import urllib.request, hashlib
+OLLAMA, AUDIT_MODEL = "http://127.0.0.1:11434", "qwen3.5:9b"
+LLM_CACHE = OUT / "llm_cache.jsonl"
+_cache = {}
+if LLM_CACHE.exists():
+    for line in open(LLM_CACHE, encoding="utf-8"):
+        d = json.loads(line); _cache[d["key"]] = d["value"]
+
+def chat(model, system, user, schema, num_ctx=4096):
+    body = {"model": model, "stream": False, "think": False, "keep_alive": "10m", "format": schema,
+            "options": {"temperature": 0, "seed": SEED, "num_ctx": num_ctx, "num_predict": 256},
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+    k = hashlib.sha1(json.dumps(body, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    if k not in _cache:
+        req = urllib.request.Request(OLLAMA + "/api/chat", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+        _cache[k] = json.loads(urllib.request.urlopen(req, timeout=900).read())["message"]["content"]
+        with open(LLM_CACHE, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"key": k, "value": _cache[k]}, ensure_ascii=False) + "\n")
+    return json.loads(_cache[k])
+
+AUDIT_SYSTEM = "You check reading-comprehension questions for answerability. You use only the passage, never outside knowledge."
+AUDIT_SCHEMA = {"type": "object", "properties": {"reasoning": {"type": "string"}, "answer": {"type": "string"},
+                "verdict": {"type": "string", "enum": ["ANSWERABLE", "NOT_ANSWERABLE"]}}, "required": ["reasoning", "answer", "verdict"]}
+def audit_prompt(story, question):
+    return f"""PASSAGE:
+{story}
+
+QUESTION: {question}
+
+This question was written for a different passage. Decide whether THIS passage nevertheless contains a specific answer a careful reader
+would give. Be lenient: if a pronoun (he, she, they, it) can be read as the passage's main character or topic and the passage then states
+an answer, the question is ANSWERABLE. Answer NOT_ANSWERABLE only if the passage does not state an answer. Give a one-sentence reasoning,
+then the answer quoted from the passage (empty if none), then the verdict. Return JSON."""
+
+def audit(df):
+    out = [chat(AUDIT_MODEL, AUDIT_SYSTEM, audit_prompt(s, q), AUDIT_SCHEMA) for s, q in zip(df.story, df.question)]
+    try:   # unload the judge to free GPU memory
+        urllib.request.urlopen(urllib.request.Request(OLLAMA + "/api/generate", data=json.dumps({"model": AUDIT_MODEL, "keep_alive": 0}).encode(),
+                                                      headers={"Content-Type": "application/json"}), timeout=60).read()
+    except OSError:
+        pass
+    return [o["verdict"] == "NOT_ANSWERABLE" for o in out], [o["answer"] for o in out]
+
+adv_df["verified_unanswerable"], adv_df["audit_answer"] = audit(adv_df)
+print(f"Label audit: {adv_df.verified_unanswerable.sum()} of {len(adv_df)} adversarial questions verified unanswerable "
+      f"({adv_df.verified_unanswerable.mean():.1%}); {(~adv_df.verified_unanswerable).sum()} judged answerable in the foreign story.")
+display(adv_df[~adv_df.verified_unanswerable][["source", "question", "audit_answer"]].head(8))
+adv_df[["source", "story_id", "question", "verified_unanswerable", "audit_answer"]].to_csv(OUT / "adversarial_label_audit.csv", index=False)
+
+# %% [markdown]
 # ### 1.2 Three more human answers per question (official CoQA development file)
 # The Hugging Face copy keeps one gold answer per question. The official CoQA development file has **three more independent human
 # answers** per question, which the official CoQA scorer uses. We load them for multi-reference evaluation (§6.2). The file lines up one-to-one with the
 # Hugging Face split: the same 500 stories, questions and turn ids, which the assertion below checks.
 
 # %%
-import urllib.request
 COQA_DEV_URL = "https://downloads.cs.stanford.edu/nlp/data/coqa/coqa-dev-v1.0.json"
 COQA_DEV = Path.home() / ".cache" / "coqa_official" / "coqa-dev-v1.0.json"
 if not COQA_DEV.exists():
@@ -323,7 +381,7 @@ print("Selected history length H =", HISTORY_TURNS)
 
 # %% [markdown]
 # ## 4.2 Calibrating the no-answer score (tuned on the **train** split)
-# On a first run, the raw SQuAD 2.0 null head abstained on **28 %** of answerable CoQA questions. CoQA questions are elliptical
+# Uncalibrated, the SQuAD 2.0 null head abstains on **28 %** of answerable CoQA questions. CoQA questions are elliptical
 # ("*and in Canada?*") and fall outside the SQuAD 2.0 distribution. The standard SQuAD 2.0 remedy is a *null-score threshold*, which we
 # implement as one multiplicative bias $\alpha$ on the null confidence: $\tilde p_{null}=\alpha\,p_{null}$. $\alpha$ is chosen to maximise top-1
 # token-F1 on a **train** dev set (200 stories). That set includes adversarial unanswerables in the same proportion as the evaluation set, so the
@@ -349,8 +407,7 @@ alphas = np.logspace(-4, 1, 51)
 calib_curve = pd.DataFrame([dict(alpha=a, top1_F1=top1_f1(calib.cands_full, calib.answer, a),
                                  MRR=np.mean([reciprocal_rank(relevance_vector(rank_with_null_bias(c, a), g)) for c, g in zip(calib.cands_full, calib.answer)]))
                             for a in alphas])
-# Tolerance rule: the F1 curve is flat near its optimum, so we take the LARGEST alpha (most willing to abstain) whose
-# train F1 is within 0.5 pp of the best. The task stresses flagging unanswerable questions, and this costs < 0.5 pp of F1.
+# tolerance rule: largest alpha within 0.5 pp of the best train F1
 best_f1 = calib_curve.top1_F1.max()
 NULL_ALPHA = float(f'{calib_curve[calib_curve.top1_F1 >= best_f1 - 0.005].alpha.max():.3g}')
 ALPHA_F1_OPT = float(f'{calib_curve.loc[calib_curve.top1_F1.idxmax(), "alpha"]:.3g}')
@@ -364,6 +421,16 @@ ax.set(xlabel="null-score multiplier α (log scale)", ylabel="score", title=f"Nu
 ax.legend(); ax.grid(alpha=.3); plt.tight_layout(); plt.savefig(OUT / "null_bias_calibration.png", dpi=150); plt.show()
 print(f"N calibration questions = {len(calib)} ({len(calib_adv)} adversarial). Chosen alpha = {NULL_ALPHA}")
 print(calib_curve.iloc[::5].round(4).to_string(index=False))
+
+# re-tune alpha without unverified synthetic items, and on natural questions only
+calib_adv["verified_unanswerable"], _ = audit(calib_adv)
+def tune(df):
+    f = np.array([top1_f1(df.cands_full, df.answer, a) for a in alphas])
+    return float(f"{alphas[f >= f.max() - 0.005].max():.3g}")
+calib_verified = pd.concat([calib_nat, calib_adv[calib_adv.verified_unanswerable]], ignore_index=True)
+print(f"Train adversarial items verified unanswerable by the audit: {calib_adv.verified_unanswerable.sum()} of {len(calib_adv)}.")
+print(f"alpha re-tuned on natural + verified adversarial items: {tune(calib_verified)} | on natural train questions only: {tune(calib_nat)} "
+      f"| chosen: {NULL_ALPHA}")
 
 # %% [markdown]
 # ## 5. Running Pipeline A on the full validation set (+ adversarial unanswerable set)
@@ -422,23 +489,49 @@ for _, row in demo.iterrows():
 # ## 6. Evaluation results: Recall@K, MRR, MAP
 # Rank metrics are computed on questions whose gold answer is an extractable **span** or **unknown**. The 1,613 *yes/no* questions are
 # reported separately: a span extractor cannot output the tokens "yes"/"no" unless they happen to occur in the passage, so including them would measure
-# a task the architecture cannot do rather than ranking quality.
+# a task the architecture cannot do rather than ranking quality. §6.3 brings them back at evidence level and also scores them as plain failures.
+#
+# **MAP and near-duplicates.** Candidates are de-duplicated only by exact normalised text, so "*the yard*", "*in the yard*" and "*play in the yard*" can
+# all be relevant, and AP averages precision over every one of them. The extra column **MAP (no near-duplicates)** counts a relevant candidate only if its
+# passage span does not overlap an earlier relevant candidate, so each distinct answer is counted once. This shows how much the variants move MAP, and in
+# which direction.
 
 # %%
+def suppress_overlaps(cands, rels):
+    """Relevance with near-duplicates removed: a relevant span overlapping an earlier relevant span is not counted again."""
+    kept, out = [], []
+    for c, r in zip(cands, rels):
+        dup = bool(r) and not c["is_null"] and any(c["char_start"] < e and s < c["char_end"] for s, e in kept)
+        out.append(0 if dup else r)
+        if r and not c["is_null"]:
+            kept.append((c["char_start"], c["char_end"]))
+    return out
+
 rank_df = all_df[all_df.atype != "yes/no"].copy()
+rank_df["rels_nodup"] = [suppress_overlaps(c, r) for c, r in zip(rank_df.candidates, rank_df.rels)]
 groups = {
     "ALL (natural span + unknown + adversarial)": rank_df,
     "natural – span answers": rank_df[(rank_df.split == "natural") & (rank_df.atype == "span")],
     "natural – unknown (unanswerable)": rank_df[(rank_df.split == "natural") & (rank_df.atype == "unknown")],
     "adversarial – unanswerable": rank_df[rank_df.split == "adversarial"],
 }
-summary = pd.DataFrame({name: mean_metrics(g.rels.tolist()) for name, g in groups.items()}).T
+extra_groups = {
+    "natural only (span + unknown)": rank_df[rank_df.split == "natural"],
+    "adversarial – verified by the label audit": rank_df[(rank_df.split == "adversarial") & (rank_df.verified_unanswerable == True)],
+}
+summary = pd.DataFrame({name: dict(**mean_metrics(g.rels.tolist()), **{"MAP (no near-duplicates)": np.mean([average_precision(r) for r in g.rels_nodup])})
+                        for name, g in {**groups, **extra_groups}.items()}).T
 summary["N"] = summary["N"].astype(int)
 display(summary.round(4))
+nat_rank = rank_df[rank_df.split == "natural"]
+raw_rels_all = [relevance_vector(c, g) for c, g in zip(rank_df.candidates_raw, rank_df.answer)]
 raw_vs_cal = pd.DataFrame({
-    "uncalibrated (α=1)": mean_metrics([relevance_vector(c, g) for c, g in zip(rank_df.candidates_raw, rank_df.answer)]),
-    f"calibrated (α={NULL_ALPHA})": mean_metrics(rank_df.rels.tolist())}).T
-print("Effect of the null-score calibration on the ranked set:")
+    "all ranked – uncalibrated (α=1)": mean_metrics(raw_rels_all),
+    f"all ranked – calibrated (α={NULL_ALPHA})": mean_metrics(rank_df.rels.tolist()),
+    "natural only – uncalibrated (α=1)": mean_metrics([r for r, s in zip(raw_rels_all, rank_df.split) if s == "natural"]),
+    f"natural only – calibrated (α={NULL_ALPHA})": mean_metrics(nat_rank.rels.tolist())}).T
+raw_vs_cal["N"] = raw_vs_cal["N"].astype(int)
+print("Effect of the null-score calibration, with and without the synthetic questions:")
 display(raw_vs_cal.round(4))
 summary.round(4).to_csv(OUT / "rank_metrics_summary.csv")
 
@@ -463,15 +556,28 @@ display(qa)
 
 y_true = (all_df.atype == "unknown").values
 y_pred = all_df.no_answer_flag.values
-tp, fp, fn = (y_true & y_pred).sum(), (~y_true & y_pred).sum(), (y_true & ~y_pred).sum()
-prec, rec = tp / max(tp + fp, 1), tp / max(tp + fn, 1)
-print(f"No-answer flag: precision={prec:.3f} recall={rec:.3f} F1={2*prec*rec/max(prec+rec,1e-9):.3f} "
-      f"(TP={tp}, FP={fp}, FN={fn}, N_unanswerable={y_true.sum()})")
-for name, m in [("natural unknown", (all_df.split == "natural") & y_true), ("adversarial", all_df.split == "adversarial"),
-                ("answerable span", all_df.atype == "span"), ("yes/no", all_df.atype == "yes/no")]:
-    print(f"  flag rate on {name:<16}: {all_df[m].no_answer_flag.mean():.3f}")
+def flag_prf(mask):
+    t, p = y_true[mask], y_pred[mask]
+    tp, fp, fn = (t & p).sum(), (~t & p).sum(), (t & ~p).sum()
+    pr, rc = tp / max(tp + fp, 1), tp / max(tp + fn, 1)
+    return dict(N=int(mask.sum()), unanswerable=int(t.sum()), TP=int(tp), FP=int(fp), FN=int(fn),
+                precision=pr, recall=rc, F1=2 * pr * rc / max(pr + rc, 1e-9), abstention_on_answerable=p[~t].mean())
+is_nat = (all_df.split == "natural").values
+unanimous = is_nat & y_true & all_df.refs.map(lambda r: all(answer_type(x) == "unknown" for x in r)).values
+verified = (all_df.verified_unanswerable == True).values
+flag_tbl = pd.DataFrame({
+    "all (natural + 300 synthetic)": flag_prf(np.ones(len(all_df), bool)),
+    "natural CoQA only (headline)": flag_prf(is_nat),
+    "natural answerable + unanimous unknowns": flag_prf(is_nat & (~y_true | unanimous)),
+    "natural answerable + verified synthetic": flag_prf((is_nat & ~y_true) | verified)}).T
+print("No-answer flag. Precision depends on how many unanswerable questions a set contains, so the abstention rate on answerable")
+print("questions and the recall on unanswerable ones are the measures to compare across sets.")
+display(flag_tbl.round(3))
+for name, m in [("natural unknown", is_nat & y_true), ("unanimous unknown", unanimous), ("adversarial", all_df.split == "adversarial"),
+                ("verified adversarial", verified), ("answerable span", all_df.atype == "span"), ("yes/no", all_df.atype == "yes/no")]:
+    print(f"  flag rate on {name:<20}: {all_df[m].no_answer_flag.mean():.3f}  (N={int(np.sum(m))})")
 
-# Diagnostic only (not used for tuning): the precision/recall trade-off of the no-answer flag as alpha varies
+# diagnostic only: flag precision/recall as alpha varies
 diag = []
 for a in np.logspace(-4, 1, 26):
     flag = np.array([rank_with_null_bias(c, a, 1)[0]["is_null"] for c in all_df.cands_full])
@@ -523,8 +629,9 @@ print(f"Span questions (N={len(span_nat)}): Pipeline A top-1 F1 = {span_nat.f1.m
 # A span extractor cannot output "yes"/"no", so §6 left the 1,619 yes/no questions out of the rank metrics. CoQA also marks the **rationale**, the
 # passage evidence each human answer was based on. We can therefore still ask whether Pipeline A *finds the evidence* for a yes/no question: a candidate is
 # **evidence-relevant** if at least half of its characters fall inside the gold rationale. The same criterion applied to span questions shows that it
-# is comparable to the answer-level one. The last row combines answer-level relevance (span/unknown) and evidence-level relevance (yes/no), so **every
-# validation question** is covered.
+# is comparable to the answer-level one. The fourth row combines answer-level relevance (span/unknown) and evidence-level relevance (yes/no), so **every
+# validation question** is covered. The last row is the strict answer-level view of the same 7,983 questions: a yes/no question counts as a miss
+# unless "yes"/"no" itself is in the list, which shows the full cost of the architecture's yes/no limit.
 
 # %%
 def evidence_relevance(cands, r_start, r_end):
@@ -543,9 +650,12 @@ ev_tbl = pd.DataFrame({
     "yes/no – evidence-level": mean_metrics(nat_all[nat_all.atype == "yes/no"].rels_ev.tolist()),
     "span – evidence-level (for comparison)": mean_metrics(nat_all[nat_all.atype == "span"].rels_ev.tolist()),
     "span – answer-level (§6)": mean_metrics(nat_all[nat_all.atype == "span"].rels.tolist()),
-    "ALL 7,983 natural questions (answer-level; evidence-level for yes/no)": mean_metrics(nat_all.rels_combined.tolist())}).T
+    "ALL 7,983 natural questions (answer-level; evidence-level for yes/no)": mean_metrics(nat_all.rels_combined.tolist()),
+    "ALL 7,983 natural questions (answer-level; yes/no counted as misses)": mean_metrics(nat_all.rels.tolist())}).T
 ev_tbl["N"] = ev_tbl["N"].astype(int)
 display(ev_tbl.round(4))
+print(f"Top-1 answer over all {len(nat_all)} natural questions (yes/no included, so they count as failures): "
+      f"EM = {nat_all.em.mean():.3f}, F1 = {nat_all.f1.mean():.3f}")
 
 # %% [markdown]
 # ### 6.4 Statistical uncertainty: story-clustered bootstrap 95 % confidence intervals
@@ -580,8 +690,17 @@ diff = np.column_stack([[recall_at_k(a, 1) - recall_at_k(b, 1) for a, b in zip(r
                         [reciprocal_rank(a) - reciprocal_rank(b) for a, b in zip(rank_df.rels, raw_rels)]])
 dlo, dhi = cluster_bootstrap(diff, rank_df.cluster)
 for name, d, l, h in zip(["Recall@1", "MRR"], diff.mean(0), dlo, dhi):
-    print(f"Calibration gain in {name}: {d:+.4f}  (95% CI {l:+.4f} to {h:+.4f})")
-ci.round(4).to_csv(OUT / "rank_metrics_bootstrap_ci.csv")
+    print(f"Calibration gain in {name}, all ranked questions: {d:+.4f}  (95% CI {l:+.4f} to {h:+.4f})")
+nat_m = (rank_df.split == "natural").values
+dlo_n, dhi_n = cluster_bootstrap(diff[nat_m], rank_df.cluster[nat_m])
+for name, d, l, h in zip(["Recall@1", "MRR"], diff[nat_m].mean(0), dlo_n, dhi_n):
+    print(f"Calibration gain in {name}, natural questions only: {d:+.4f}  (95% CI {l:+.4f} to {h:+.4f})")
+lo_n, hi_n = cluster_bootstrap(per_q[nat_m], rank_df.cluster[nat_m])
+ci_nat = pd.DataFrame({"estimate": per_q[nat_m].mean(0), "95% CI low": lo_n, "95% CI high": hi_n}, index=ci.index)
+ci_nat["± (half-width)"] = (ci_nat["95% CI high"] - ci_nat["95% CI low"]) / 2
+print("Natural questions only (no synthetic items):")
+display(ci_nat.round(4))
+pd.concat({"all ranked": ci, "natural only": ci_nat}).round(4).to_csv(OUT / "rank_metrics_bootstrap_ci.csv")
 
 # %% [markdown]
 # ## 7. Visualisation: Recall@K for K = 1…10
@@ -642,6 +761,35 @@ ax.grid(alpha=.3); ax.legend(); plt.tight_layout(); plt.savefig(OUT / "recall_at
 display(pd.DataFrame(sens).T.round(4))
 
 # %% [markdown]
+# ### 7.2 Is the plateau caused by a lack of diversity? (overlap-suppressed Top-K)
+# Critical Analysis 1 (§9.2) argues that lower ranks are mostly nested variants of spans already listed. This is tested directly: the same candidates
+# are re-ranked, but a span that overlaps a higher-ranked span in the passage is skipped, so each slot shows a **different part of the passage**.
+# Rank 1 is unchanged, so only K ≥ 2 can move.
+
+# %%
+def diversify(cands, alpha=NULL_ALPHA, k=TOP_K):
+    out, spans = [], []
+    for c in rank_with_null_bias(cands, alpha, k=len(cands)):
+        if not c["is_null"] and any(c["char_start"] < e and s < c["char_end"] for s, e in spans):
+            continue
+        out.append(c)
+        if not c["is_null"]:
+            spans.append((c["char_start"], c["char_end"]))
+        if len(out) == k:
+            break
+    return out
+
+rels_div = [relevance_vector(diversify(c), g) for c, g in zip(rank_df.cands_full, rank_df.answer)]
+curve_div = [np.mean([recall_at_k(r, k) for r in rels_div]) for k in Ks]
+fig, ax = plt.subplots(figsize=(7, 4))
+ax.plot(Ks, main, "-o", label="standard Top-K (§7)"); ax.plot(Ks, curve_div, "-s", label="overlap-suppressed Top-K")
+ax.set(xlabel="K", ylabel="Recall@K", title="Recall@K with and without near-duplicate spans", xticks=Ks, ylim=(0.5, 1)); ax.grid(alpha=.3); ax.legend()
+plt.tight_layout(); plt.savefig(OUT / "recall_at_k_diversified.png", dpi=150); plt.show()
+div_tbl = pd.DataFrame({"standard": mean_metrics(rank_df.rels.tolist()), "overlap-suppressed": mean_metrics(rels_div)}).T
+display(div_tbl.round(4))
+print("Recall@K, overlap-suppressed: " + ", ".join(f"K={k}: {v:.3f}" for k, v in zip(Ks, curve_div)))
+
+# %% [markdown]
 # ## 8. Critical Analysis 2: low Recall@1 but high MRR, and confidence calibration
 #
 # A question has **Recall@1 = 0 but reciprocal rank ≥ 0.5** exactly when the first relevant candidate is at **rank 2**. The model knew the
@@ -662,7 +810,7 @@ def bucket(k):
     if k == 2: return "rank 2 (R@1=0, RR=0.5)"
     return "rank 3-10 (R@1=0, RR<0.5)"
 ans["bucket"] = ans.first_rel_rank.map(bucket)
-# share of *span* questions whose gold answer is not a verbatim passage span (NaN for unknown questions)
+# 1 if a span gold answer is not verbatim in the passage
 ans["abstractive"] = np.where(ans.atype == "span", (~ans.verbatim.astype(bool)).astype(float), np.nan)
 
 prof = ans.groupby("bucket").agg(N=("rr", "size"), share=("rr", lambda s: len(s) / len(ans)), mean_top1_conf=("p1", "mean"),
@@ -689,7 +837,7 @@ et["mean_top1_conf"] = near.groupby("error_type").p1.mean().round(3)
 et["mean_conf_of_correct(rank2)"] = near.groupby("error_type").p_correct.mean().round(3)
 display(et)
 
-# same diagnosis for the *uncalibrated* model: how many near-misses are caused by the null head?
+# near-misses of the uncalibrated model
 raw_near = ans[[1 in r[:2] and r[0] == 0 for r in (relevance_vector(c, g) for c, g in zip(ans.candidates_raw, ans.answer))]]
 raw_null_top = raw_near.candidates_raw.map(lambda c: c[0]["is_null"]).mean()
 print(f"Uncalibrated model: {len(raw_near)} rank-2 near-misses ({len(raw_near)/len(ans):.1%}), "
@@ -801,31 +949,54 @@ for q, c in zip(CUSTOM_QS, cust):
 # | Set (N) | Recall@1 | Recall@3 | Recall@5 | Recall@10 | MRR | MAP |
 # |---|---|---|---|---|---|---|
 # | **All ranked questions (6,664)** | **0.560** | **0.685** | **0.723** | **0.769** | **0.631** | **0.541** |
+# | natural questions only, span + unknown (6,364) | 0.555 | 0.682 | 0.720 | 0.766 | 0.627 | 0.532 |
 # | natural span answers (6,297) | 0.557 | 0.685 | 0.724 | 0.769 | 0.630 | 0.534 |
 # | natural *unknown* (67) | 0.313 | 0.403 | 0.418 | 0.478 | 0.365 | 0.365 |
 # | adversarial unanswerable (300) | 0.667 | 0.753 | 0.787 | 0.840 | 0.721 | 0.721 |
+# | adversarial, verified by the label audit (267) | 0.730 | 0.809 | 0.839 | 0.895 | 0.780 | 0.780 |
+# | **all 7,983 natural questions, yes/no counted as misses** | 0.443 | 0.545 | 0.577 | 0.615 | 0.501 | 0.425 |
 #
-# * **History ablation (train split).** Prepending gold history *hurts* this SQuAD-trained reader: MRR falls from 0.583 at H=0 to 0.384 at H=3.
-#   The model was never trained on dialogue-formatted queries, and the extra Q/A text pulls attention toward spans that answered *earlier* turns. **H = 0** was used.
-# * **Null calibration.** A single scalar on the no-answer score, α = 0.02 tuned on the train split, raised Recall@1 from 0.510 to 0.560 and MRR from 0.607 to 0.631.
-#   The answerable-question abstention rate fell from 28 % to 11 %.
-# * **Classic QA scores.** On span questions, top-1 EM is 0.390 and F1 is 0.527. The 1,619 *yes/no* questions (20 % of CoQA) score F1 ≈ 0: a span
-#   extractor cannot produce "yes"/"no". This is a structural limit of Pipeline A that Pipeline B does not have.
+# The 300 synthetic questions are 4.5 % of the ranked set, so the natural-only row is within 0.5 pp of the headline row. The last row is the strict
+# answer-level view of every validation question: the 1,619 yes/no questions (20 % of CoQA) count as failures.
+#
+# * **Pipeline A is a single-turn reader.** On the train split, prepending gold history *hurts* this SQuAD-trained model: MRR falls from 0.583 at H=0 to
+#   0.384 at H=3. The model was never trained on dialogue-formatted queries, and the extra Q/A text pulls attention toward spans that answered *earlier*
+#   turns. **H = 0** was used, so each question is answered on its own and follow-ups like "*Where did she live?*" get no help from earlier turns. Since no
+#   history is used, the scores would be the same with the system's own earlier answers. The conversational side of CoQA is handled in Pipeline B.
+# * **Null calibration, and whether it depends on the synthetic questions.** A single scalar on the no-answer score, α = 0.02 tuned on the train split,
+#   raised Recall@1 from 0.510 to 0.560 and MRR from 0.607 to 0.631, and cut the abstention rate on answerable questions from 28 % to 10.5 %. The gain
+#   is **larger on natural questions alone**: +6.2 pp Recall@1 (95 % CI +5.5 to +6.9) and +3.4 pp MRR (CI +3.0 to +3.7). Re-tuning α without the
+#   audit-rejected synthetic items gives 0.013, and on natural train questions alone 0.0013. All three values sit on the flat top of the calibration
+#   curve (train top-1 F1 within 0.5 pp of the best), so the choice is not an artefact of the synthetic set.
+# * **The synthetic labels were audited (§1.1).** An LLM judge, told to be lenient, found that 33 of the 300 synthetic questions (11 %) *are* answerable
+#   in their foreign story ("*where'd they go?*" → "*Virginia*"). On the 267 verified items Recall@1 is 0.730, against 0.667 on all 300: the unverified
+#   items were mostly cases where the reader rightly found an answer. On the train side, 106 of 113 items passed.
+# * **The no-answer flag on natural data is weak (§6.1).** With the synthetic items, flag precision is 0.210, recall 0.602 and F1 0.312. **On natural CoQA
+#   alone, precision is 0.025, recall 0.313 and F1 0.046**: the flag fires on 10.5 % of the 7,916 answerable questions (829 false alarms) and catches
+#   21 of 67 unknowns. Precision is low mostly because natural unknowns are rare (0.8 %): even a flag with the same recall and abstention rate would have
+#   low precision at that base rate. The base-rate-free measures are the abstention rate on answerable questions (10.5 %) and the recall on unknowns
+#   (31 % on all 67; 46 %, 6 of 13, on the unknowns all four annotators agree on). In deployment, the `<NO ANSWER>` flag on its own is not reliable;
+#   the ranked list, where `<NO ANSWER>` sits next to the best spans, is the more useful output.
+# * **Classic QA scores.** On span questions, top-1 EM is 0.390 and F1 is 0.527. The 1,619 *yes/no* questions score F1 ≈ 0: a span extractor cannot
+#   produce "yes"/"no". Over all 7,983 natural questions top-1 F1 is therefore only 0.420. This is a structural limit of Pipeline A that Pipeline B does not have.
 # * **Four human references (§6.2).** Scoring against all four CoQA annotators raises every metric by 7–8 pp: Recall@1 goes from 0.560 to 0.639 and
 #   MRR from 0.631 to 0.705. Part of the apparent error was a single, strict reference. Under the official 4-reference protocol, top-1 F1 on span
 #   questions is 0.608, against a human agreement ceiling of 0.884.
 # * **Yes/no questions at evidence level (§6.3).** Pipeline A ranks the gold rationale first for 50.8 % of yes/no questions (MRR 0.587), close to its
-#   evidence-level score on span questions (0.588). It finds the evidence; it just cannot say "yes" or "no". Across all 7,983 validation questions
-#   the combined Recall@1 is 0.545 and MRR 0.619.
+#   evidence-level score on span questions (0.588). It finds the evidence; it just cannot say "yes" or "no". Combining answer level (span/unknown) and
+#   evidence level (yes/no), Recall@1 over all 7,983 questions is 0.545 and MRR 0.619; counting yes/no as misses instead, 0.443 and 0.501.
 # * **The low natural-unknown scores partly reflect the labels.** For 81 % of the 67 questions labelled `unknown`, at least one of the other three
 #   annotators *did* give an answer (§1.2), so many of these "unanswerable" questions are contested.
-# * **Uncertainty (§6.4).** Story-clustered bootstrap 95 % confidence intervals are about ±1.5 pp: Recall@1 0.545–0.575, MRR 0.618–0.644, MAP 0.530–0.552.
-#   The calibration gain is significant: +5.0 pp Recall@1 (95 % CI +4.4 to +5.7) and +2.5 pp MRR (95 % CI +2.1 to +2.8).
+# * **Uncertainty (§6.4).** Story-clustered bootstrap 95 % confidence intervals are about ±1.5 pp: Recall@1 0.545–0.575, MRR 0.618–0.644, MAP 0.530–0.552
+#   (natural only: Recall@1 0.539–0.571, MRR 0.613–0.641). The calibration gain is significant: +5.0 pp Recall@1 (95 % CI +4.4 to +5.7) and +2.5 pp MRR (+2.1 to +2.8).
 # * **Metric bias, relevance threshold.** The relevance threshold moves the absolute numbers a lot: Recall@1 is 0.597 at F1 ≥ 0.3 and 0.402 at exact match.
-#   The *shape* of the curve barely changes, though: Recall@3/Recall@10 is 0.89 at F1 ≥ 0.5 and 0.85 at EM. Conclusions about K hold, but scores from different papers are
-#   comparable only under the same matching rule. **MAP < MRR** because AP averages precision over *every* relevant near-duplicate
-#   ("*the yard*", "*in the yard*", "*play in the yard*"). MAP therefore rewards a list padded with paraphrases of one answer.
-#   For unanswerable questions there is exactly one relevant candidate (`<NO ANSWER>`), so MAP = MRR, as the table shows.
+#   The *shape* of the curve barely changes, though: Recall@3/Recall@10 is 0.89 at F1 ≥ 0.5 and 0.85 at EM. Conclusions about K hold, but scores from different
+#   papers are comparable only under the same matching rule.
+# * **Metric bias, near-duplicate answers.** **MAP < MRR** because the list often holds several overlapping variants of the gold answer ("*the yard*",
+#   "*in the yard*", "*play in the yard*") and AP averages precision over all of them. Variants that appear *below* unrelated candidates have low P@k and
+#   pull AP down. Counting each distinct answer once raises MAP from 0.541 to **0.621**, close to MRR (0.631). On this data, MAP is therefore *not*
+#   inflated by near-duplicates; it is depressed by them, and it mostly measures how scattered the answer variants are. For unanswerable questions there
+#   is exactly one relevant candidate (`<NO ANSWER>`), so MAP = MRR, as the table shows.
 #
 # ### 9.2 Critical Analysis 1: the point of diminishing returns
 # Recall@K rises from **0.560 (K=1)** to **0.647 (K=2, +8.7 pp)** and **0.685 (K=3, +3.8 pp)**. After that each extra candidate
@@ -835,9 +1006,12 @@ for q, c in zip(CUSTOM_QS, cust):
 # **Answer: past K ≈ 3 a larger candidate pool stops providing meaningful utility.** K = 4–5 is still defensible when a
 # downstream re-ranker or reader is cheap, since it adds about 4 pp for 2 more candidates. Beyond K = 5, each additional candidate buys under 1.5 pp while
 # adding noise for the user or the reader. The curve saturates at 0.77, not 1.0, for two reasons:
-# 1. **Lack of diversity in the candidate pool.** Lower ranks are mostly nested or overlapping versions of spans already listed
-#    ("*in the yard*" → "*the yard*" → "*to play in the yard*"), so a larger K re-samples the same evidence.
-# 2. **Unreachable answers.** 37 % of questions that are still missed at K = 10 have an *abstractive* gold answer that is not a verbatim
+# 1. **Lack of diversity in the candidate pool.** Lower ranks are often nested or overlapping versions of spans already listed
+#    ("*in the yard*" → "*the yard*" → "*to play in the yard*"), so a larger K re-samples the same evidence. §7.2 tests this: skipping spans
+#    that overlap a higher-ranked one raises Recall@3 from 0.685 to 0.700 and Recall@5 from 0.723 to 0.741, so the knee is reached slightly
+#    earlier (91.7 % of Recall@10 by K = 3). It does **not** lift the ceiling: Recall@10 stays at 0.763–0.769. Diversity explains part of the
+#    slow climb, but not the plateau.
+# 2. **Unreachable answers, the main cause of the plateau.** 37 % of questions that are still missed at K = 10 have an *abstractive* gold answer that is not a verbatim
 #    passage span, against only 7 % of questions answered correctly at rank 1. No value of K can retrieve a string that is not in the passage. Fixing
 #    these needs a different architecture, such as Pipeline B, not a larger K.
 #
