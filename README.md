@@ -18,7 +18,7 @@
 | `PartA_Extractive_QA.ipynb` | **Part A.** Extractive QA pipeline (RoBERTa-base-SQuAD2). Produces Top-K ranked candidates with confidence scores and a `<NO ANSWER>` flag. Recall@K, MRR and MAP are implemented from scratch. Includes the Recall@K plot and Critical Analyses 1 and 2. Executed, with all outputs. |
 | `PartB_Generative_RAG_QA.ipynb` | **Part B.** RAG pipeline: bge-m3 retrieval, `qwen3:8b` generation through Ollama, and an "Unanswerable" flag. Faithfulness uses an LLM-as-a-Judge (`qwen3.5:9b`). Answer Relevance combines reverse-question similarity, a rubric judge and a redundancy penalty. Also includes a metric stress test and correlation with the human reference. Executed, with all outputs. |
 | `reports/` | Both executed notebooks as **PDF and HTML**, readable without Jupyter. |
-| `screenshots/` | **Part C.** Screenshots of executed test cases showing inputs and outputs (A1–A12, B1–B13). |
+| `screenshots/` | **Part C.** Screenshots of executed test cases showing inputs and outputs (A1–A12, B1–B13), and of the BITS CSIS Virtual Lab (C1–C9). |
 | `Lab_Run_BITS_Virtual_Lab.ipynb` | Short run of both pipelines for the BITS Virtual Lab: environment info, Pipeline A Top-K with no-answer flag, and Pipeline B through Ollama if available. |
 | `outputs/partA/` | Top-K candidate lists (`.jsonl`), metric tables, plots, near-miss cases, the label audit of the synthetic questions, and its LLM call cache. |
 | `outputs/partB/` | Full execution log (context, answer, flag), results CSV, judge traces, stress-test results, bootstrap confidence intervals, and the LLM call cache. |
@@ -26,8 +26,8 @@
 
 ## Platform
 
-* **BITS CSIS Virtual Lab (Prayogshala):** `<add the screenshot of the lab session or of the issue faced here, as required by the instructions>`
-* **Platform actually used:** a local Windows 11 laptop with an NVIDIA RTX 4060 Laptop GPU (8 GB), CUDA 12.6, Python 3.13, PyTorch 2.14, Transformers 5.24, and Ollama 0.40 serving `qwen3:8b`, `qwen3.5:9b` and `bge-m3`.
+* **BITS CSIS Virtual Lab (Prayogshala):** Pipeline A was run end to end in the lab's Jupyter (`screenshots/C1`–`C8`). The lab machine has no usable GPU, so the run used the CPU in full precision; small numerical differences from the fp16 GPU run change the null-bias α picked by the tolerance rule (0.0126 in the lab vs 0.02 in the submitted notebook) and therefore shift a few counts slightly (e.g. 546 vs 580 rank-2 near-misses). Pipeline B could not be run in the lab: `nvidia-smi` cannot reach an NVIDIA driver and Ollama is not installed (`screenshots/C9`), and an 8–9B LLM generator and judge are impractical on CPU. As the instructions allow, Part B was run on the platform below.
+* **Platform used for the submitted notebooks:** a local Windows 11 laptop with an NVIDIA RTX 4060 Laptop GPU (8 GB), CUDA 12.6, Python 3.13, PyTorch 2.14, Transformers 5.24, and Ollama 0.40 serving `qwen3:8b`, `qwen3.5:9b` and `bge-m3`.
 
 ## How to reproduce
 
