@@ -1,6 +1,13 @@
 # %% [markdown]
 # # Assignment 1 (PS24) — Part A: Extractive QA Pipeline & Rank-Aware Evaluation
-# **Group 84** · AIMLCZG519 NLP Applications · member names, IDs and contributions are listed in `README.md`
+# **Group 84** · AIMLCZG519 NLP Applications
+#
+# | # | Name | BITS ID | Contribution |
+# |---|------|---------|--------------|
+# | 1 | GANGAM SHUBA NANDINI | 2025ab05154 | 100 % |
+# | 2 | GANGERA TUSHAR KANTIBHAI DAYABEN | 2025aa05368 | 100 % |
+# | 3 | SINGH PRITESH SANJAY POONAM | 2025aa05710 | 100 % |
+# | 4 | AKANKSHA PARMAR | 2025aa05350 | 100 % |
 #
 #
 # **Dataset:** `stanfordnlp/coqa` (validation split: 500 stories, 7,983 conversational questions, 5 domains)
@@ -1048,3 +1055,40 @@ curve_tbl.to_csv(OUT / "recall_at_k_curve.csv", index=False)
 print("Artifacts written to", OUT.resolve())
 for p in sorted(OUT.iterdir()):
     print("  ", p.name)
+
+# %% [markdown]
+# ## Remote Lab evidence (BITS CSIS Virtual Lab – Prayogshala)
+#
+# Pipeline A was run end to end in the BITS CSIS Virtual Lab (Prayogshala) Jupyter. The lab machine has no usable GPU, so it ran on the CPU in full precision. Small numerical differences from the fp16 GPU run used for this notebook change the null-bias α picked by the tolerance rule (0.0126 in the lab vs 0.02 here) and shift a few counts slightly (e.g. 546 vs 580 rank-2 near-misses). Pipeline B could not be run in the lab (C9); see the evidence section of the Part B notebook.
+#
+# **C1 – Part A configuration cell run in the lab: `device: cpu` (no GPU available).**
+#
+# ![C1_virtual_lab_partA_setup_cpu_only](screenshots/C1_virtual_lab_partA_setup_cpu_only.png)
+#
+# **C2 – CoQA validation split loaded in the lab: 500 stories, 7,983 questions.**
+#
+# ![C2_virtual_lab_partA_data_loading](screenshots/C2_virtual_lab_partA_data_loading.png)
+#
+# **C3 – Label audit of the 300 synthetic unanswerable questions (267 verified).**
+#
+# ![C3_virtual_lab_partA_label_audit](screenshots/C3_virtual_lab_partA_label_audit.png)
+#
+# **C4 – Null-bias calibration on the train split.**
+#
+# ![C4_virtual_lab_partA_alpha_calibration](screenshots/C4_virtual_lab_partA_alpha_calibration.png)
+#
+# **C5 – No-answer flag rates and precision/recall trade-off.**
+#
+# ![C5_virtual_lab_partA_no_answer_flag](screenshots/C5_virtual_lab_partA_no_answer_flag.png)
+#
+# **C6 – Rank-2 near-miss analysis.**
+#
+# ![C6_virtual_lab_partA_near_misses](screenshots/C6_virtual_lab_partA_near_misses.png)
+#
+# **C7 – Confidence calibration and confidence by rank of the first relevant answer.**
+#
+# ![C7_virtual_lab_partA_confidence_calibration](screenshots/C7_virtual_lab_partA_confidence_calibration.png)
+#
+# **C8 – Output files written by the lab run (`outputs/partA`).**
+#
+# ![C8_virtual_lab_partA_outputs_folder](screenshots/C8_virtual_lab_partA_outputs_folder.png)

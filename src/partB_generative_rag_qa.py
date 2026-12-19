@@ -1,6 +1,13 @@
 # %% [markdown]
 # # Assignment 1 (PS24) — Part B: Generative / RAG QA Pipeline & Evaluation
-# **Group 84** · AIMLCZG519 NLP Applications · member names, IDs and contributions are listed in `README.md`
+# **Group 84** · AIMLCZG519 NLP Applications
+#
+# | # | Name | BITS ID | Contribution |
+# |---|------|---------|--------------|
+# | 1 | GANGAM SHUBA NANDINI | 2025ab05154 | 100 % |
+# | 2 | GANGERA TUSHAR KANTIBHAI DAYABEN | 2025aa05368 | 100 % |
+# | 3 | SINGH PRITESH SANJAY POONAM | 2025aa05710 | 100 % |
+# | 4 | AKANKSHA PARMAR | 2025aa05350 | 100 % |
 #
 #
 # **Dataset:** `stanfordnlp/coqa` (validation split)
@@ -1043,3 +1050,18 @@ with open(OUT / "judge_traces.jsonl", "w", encoding="utf-8") as f:
         f.write(json.dumps(dict(uid=str(r.uid), question=r.question, answer=r.generated, faithfulness_judge=r.faith_judge,
                                 reverse_questions=r.revq, relevance_rubric=r.rubric), ensure_ascii=False, default=str) + "\n")
 for p in sorted(OUT.iterdir()): print("  ", p.name)
+
+# %% [markdown]
+# ## Remote Lab evidence (BITS CSIS Virtual Lab – Prayogshala)
+#
+# Pipeline B needs a local LLM server (Ollama) and a GPU for the 8–9B generator and judge. In the BITS CSIS Virtual Lab (Prayogshala) neither was available (C9), so, as the assignment instructions allow, Pipeline B was run on the local GPU machine described at the top of this notebook. Pipeline A was run end to end in the lab; its screenshots (C1–C8) are in the evidence section of the Part A notebook and in `screenshots/`.
+#
+# **C9 – Lab terminal: `nvidia-smi` cannot reach an NVIDIA driver and `ollama` is not installed, so Pipeline B could not run in the lab.**
+#
+# ![C9_virtual_lab_partB_issue_no_gpu_no_ollama](screenshots/C9_virtual_lab_partB_issue_no_gpu_no_ollama.png)
+#
+# ### Local PC evidence (platform used for Pipeline B)
+#
+# **D1 – This notebook open on the local PC, with the cell output `Ollama version: 0.40.6` and the three local models. The terminal shows `nvidia-smi` (NVIDIA GeForce RTX 4060 Laptop GPU, 8 GB, with Ollama's `llama-server.exe` on the GPU), `ollama list` (`qwen3.5:9b`, `bge-m3`, `qwen3:8b`) and `ollama ps` (`qwen3:8b` loaded at 100 % GPU).**
+#
+# ![D1_local_pc_partB_gpu_ollama](screenshots/D1_local_pc_partB_gpu_ollama.png)
