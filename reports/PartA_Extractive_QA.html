@@ -8529,7 +8529,7 @@ Several candidates can be relevant at once, for example "<em>in a barn</em>" and
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="4.2-Calibrating-the-no-answer-score-(tuned-on-the-train-split)">4.2 Calibrating the no-answer score (tuned on the <strong>train</strong> split)<a class="anchor-link" href="#4.2-Calibrating-the-no-answer-score-(tuned-on-the-train-split)">¶</a></h2><p>Uncalibrated, the SQuAD 2.0 null head abstains on <strong>28 %</strong> of answerable CoQA questions. CoQA questions are elliptical
+<h3 id="4.1-Calibrating-the-no-answer-score-(tuned-on-the-train-split)">4.1 Calibrating the no-answer score (tuned on the <strong>train</strong> split)<a class="anchor-link" href="#4.1-Calibrating-the-no-answer-score-(tuned-on-the-train-split)">¶</a></h3><p>Uncalibrated, the SQuAD 2.0 null head abstains on <strong>28 %</strong> of answerable CoQA questions. CoQA questions are elliptical
 ("<em>and in Canada?</em>") and fall outside the SQuAD 2.0 distribution. The standard SQuAD 2.0 remedy is a <em>null-score threshold</em>, which we
 implement as one multiplicative bias $\alpha$ on the null confidence: $\tilde p_{null}=\alpha\,p_{null}$. $\alpha$ is chosen to maximise top-1
 token-F1 on a <strong>train</strong> dev set (200 stories). That set includes adversarial unanswerables in the same proportion as the evaluation set, so the
@@ -11149,7 +11149,7 @@ Overall accuracy@1 = 0.5599, mean top-1 confidence = 0.3088
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="8.3-Custom-test-cases-(hand-written-passage,-not-from-CoQA)">8.3 Custom test cases (hand-written passage, not from CoQA)<a class="anchor-link" href="#8.3-Custom-test-cases-(hand-written-passage,-not-from-CoQA)">¶</a></h2><p>The same pipeline (H = 0, α = calibrated) on an original passage. The questions include a follow-up, a yes/no question and two unanswerable questions.</p>
+<h3 id="8.3-Custom-test-cases-(hand-written-passage,-not-from-CoQA)">8.3 Custom test cases (hand-written passage, not from CoQA)<a class="anchor-link" href="#8.3-Custom-test-cases-(hand-written-passage,-not-from-CoQA)">¶</a></h3><p>The same pipeline (H = 0, α = calibrated) on an original passage. The questions include a follow-up, a yes/no question and two unanswerable questions.</p>
 </div>
 </div>
 </div>

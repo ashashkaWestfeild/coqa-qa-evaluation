@@ -19,7 +19,6 @@
 | `PartB_Generative_RAG_QA.ipynb` | **Part B.** RAG pipeline: bge-m3 retrieval, `qwen3:8b` generation through Ollama, and an "Unanswerable" flag. Faithfulness uses an LLM-as-a-Judge (`qwen3.5:9b`). Answer Relevance combines reverse-question similarity, a rubric judge and a redundancy penalty. Also includes a metric stress test and correlation with the human reference. Executed, with all outputs. |
 | `reports/` | Both executed notebooks as **PDF and HTML**, readable without Jupyter. |
 | `screenshots/` | **Part C.** Screenshots of executed test cases showing inputs and outputs (A1–A12, B1–B13), of the BITS CSIS Virtual Lab (C1–C9), and of the local PC used for Part B (D1). |
-| `Lab_Run_BITS_Virtual_Lab.ipynb` | Short run of both pipelines for the BITS Virtual Lab: environment info, Pipeline A Top-K with no-answer flag, and Pipeline B through Ollama if available. |
 | `outputs/partA/` | Top-K candidate lists (`.jsonl`), metric tables, plots, near-miss cases, the label audit of the synthetic questions, and its LLM call cache. |
 | `outputs/partB/` | Full execution log (context, answer, flag), results CSV, judge traces, stress-test results, bootstrap confidence intervals, and the LLM call cache. |
 | `src/` | Plain-Python (percent-format) sources of the notebooks, the screenshot renderer and the zip packager. |

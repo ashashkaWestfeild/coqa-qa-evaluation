@@ -8,7 +8,7 @@ ROOT = Path.cwd()
 OUT_ZIP = ROOT.parent / f"{GROUP}.zip"
 SKIP = {"outputs/partB/llm_cache.jsonl"}
 
-files = ["README.md", "PartA_Extractive_QA.ipynb", "PartB_Generative_RAG_QA.ipynb", "Lab_Run_BITS_Virtual_Lab.ipynb"]
+files = ["README.md", "PartA_Extractive_QA.ipynb", "PartB_Generative_RAG_QA.ipynb"]
 for d in ["reports", "outputs", "screenshots", "src"]:
     files += [p.relative_to(ROOT).as_posix() for p in sorted((ROOT / d).rglob("*")) if p.is_file() and "__pycache__" not in p.parts]
 

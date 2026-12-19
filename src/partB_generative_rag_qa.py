@@ -847,7 +847,7 @@ if pa_path.exists():
     display(pd.DataFrame(ab).set_index("comparison").round(3))
 
 # %% [markdown]
-# ## 9.6 Custom test cases (hand-written passage, not from CoQA)
+# ### 9.6 Custom test cases (hand-written passage, not from CoQA)
 # This is a live conversation. Each question sees the system's own previous answers as history. The passage matches the one in Part A, so the two pipelines can be compared directly.
 
 # %%

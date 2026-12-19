@@ -387,7 +387,7 @@ HISTORY_TURNS = int(abl.sort_values("MRR", ascending=False).iloc[0].H)
 print("Selected history length H =", HISTORY_TURNS)
 
 # %% [markdown]
-# ## 4.2 Calibrating the no-answer score (tuned on the **train** split)
+# ### 4.1 Calibrating the no-answer score (tuned on the **train** split)
 # Uncalibrated, the SQuAD 2.0 null head abstains on **28 %** of answerable CoQA questions. CoQA questions are elliptical
 # ("*and in Canada?*") and fall outside the SQuAD 2.0 distribution. The standard SQuAD 2.0 remedy is a *null-score threshold*, which we
 # implement as one multiplicative bias $\alpha$ on the null confidence: $\tilde p_{null}=\alpha\,p_{null}$. $\alpha$ is chosen to maximise top-1
@@ -927,7 +927,7 @@ print(f"ECE raw = {ece_raw:.4f} | ECE (Top-10-renormalised) = {ece_norm:.4f}")
 print(f"Overall accuracy@1 = {correct.mean():.4f}, mean top-1 confidence = {conf.mean():.4f}")
 
 # %% [markdown]
-# ## 8.3 Custom test cases (hand-written passage, not from CoQA)
+# ### 8.3 Custom test cases (hand-written passage, not from CoQA)
 # The same pipeline (H = 0, α = calibrated) on an original passage. The questions include a follow-up, a yes/no question and two unanswerable questions.
 
 # %%
